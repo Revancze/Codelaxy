@@ -6,27 +6,10 @@
     "Codelaxy.Git",
     "Codelaxy.Cli",
     "Codelaxy.ProcessTestHelper",
-    "Codelaxy.Tests"
+    "Codelaxy.Tests",
+    "Codelaxy.F10GitProxy"
   ],
   "warnings": [
-    {
-      "project": "Codelaxy.Git",
-      "path": "src/Codelaxy.Git/GitProcessRunner.cs",
-      "id": "MA0051",
-      "count": 2
-    },
-    {
-      "project": "Codelaxy.Git",
-      "path": "src/Codelaxy.Git/GitProcessRunner.cs",
-      "id": "S3267",
-      "count": 1
-    },
-    {
-      "project": "Codelaxy.Git",
-      "path": "src/Codelaxy.Git/GitProcessRunner.cs",
-      "id": "S3776",
-      "count": 1
-    },
     {
       "project": "Codelaxy.Git",
       "path": "src/Codelaxy.Git/GitSnapshotBuilder.cs",
