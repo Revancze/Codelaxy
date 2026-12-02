@@ -24,6 +24,7 @@ PROJECT_FILES = (
     "src/Codelaxy.Cli/Codelaxy.Cli.csproj",
     "tests/Codelaxy.ProcessTestHelper/Codelaxy.ProcessTestHelper.csproj",
     "tests/Codelaxy.Tests/Codelaxy.Tests.csproj",
+    "tests/Codelaxy.F10GitProxy/Codelaxy.F10GitProxy.csproj",
 )
 PROJECTS = tuple(Path(project).stem for project in PROJECT_FILES)
 PROJECT_SET = set(PROJECTS)

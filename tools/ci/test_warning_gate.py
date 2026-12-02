@@ -6,10 +6,11 @@ from contextlib import redirect_stdout
 import io
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 
-from warning_gate import GateError, PROJECTS, check, load_baseline, relative_source
+from warning_gate import GateError, PROJECT_FILES, PROJECTS, check, load_baseline, relative_source
 
 BASELINE = Path(__file__).with_name("warning-baseline.json")
 
@@ -65,9 +66,14 @@ class GateTests(unittest.TestCase):
             self.run_check()
 
     def test_f3_03_existing_id_increased_fails(self):
-        self.add_warning("Codelaxy.Git", "src/Codelaxy.Git/GitProcessRunner.cs", "MA0051")
+        # The entry comes from the baseline itself, so the test keeps its meaning when
+        # individual entries are removed; an empty baseline fails the test instead.
+        existing = sorted(load_baseline(self.baseline))
+        self.assertTrue(existing, "The baseline has no entry; this test needs at least one.")
+        project, source, rule = existing[0]
+        self.add_warning(project, source, rule)
         self.flush()
-        with self.assertRaisesRegex(GateError, "MA0051"):
+        with self.assertRaisesRegex(GateError, re.escape(rule)):
             self.run_check()
 
     def test_f3_04_removed_warning_passes(self):
@@ -142,6 +148,22 @@ class GateTests(unittest.TestCase):
         self.flush()
         with self.assertRaisesRegex(GateError, "manifest missing"):
             self.run_check()
+
+    def test_f3_16_gate_covers_every_project_in_the_solution(self):
+        # A project in the solution but outside the gate would build without its
+        # warnings ever being checked.
+        solution = Path(__file__).resolve().parents[2] / "Codelaxy.sln"
+        text = solution.read_text(encoding="utf-8-sig")
+        in_solution = {
+            path.replace("\\", "/")
+            for path in re.findall(
+                r'^Project\("[^"]*"\)\s*=\s*"[^"]*",\s*"([^"]+\.csproj)"',
+                text,
+                re.MULTILINE,
+            )
+        }
+        self.assertTrue(in_solution, f"No .csproj project found in {solution}")
+        self.assertEqual(set(PROJECT_FILES), in_solution)
 
 
 if __name__ == "__main__":
