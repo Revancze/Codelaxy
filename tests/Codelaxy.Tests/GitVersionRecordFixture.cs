@@ -4,12 +4,14 @@ using Xunit.Sdk;
 
 namespace Codelaxy.Tests;
 
-// P1.2-CR-004: every test run records, in the normal `dotnet test` output, which Git the tests use and
-// whether its base version (major.minor.patch) is in docs/git-version-coverage.json. The line goes out
-// as an xUnit diagnostic message (xunit.runner.json: "diagnosticMessages": true), the only channel that
-// the console shows for a passing test. A version outside the list does not fail anything; it is
-// "not covered". An unexpected answer of Git, or a missing or unreadable list, fails the test class.
-// The class names must not match the Golden filter of tests/verify_golden_git_config.py.
+// P1.2-CR-004: a test run that includes GitVersionRecordTests (the whole suite does) records, in the
+// normal `dotnet test` output, which Git the tests use and whether its base version (major.minor.patch)
+// is in docs/git-version-coverage.json. A run with a filter that leaves this class out records nothing;
+// the Golden isolation runs of tests/verify_golden_git_config.py are such runs, and the class names must
+// not match their filter. The line goes out as an xUnit diagnostic message (xunit.runner.json:
+// "diagnosticMessages": true), the only channel that the console shows for a passing test. A version
+// outside the list does not fail anything; it is "not covered". An unexpected answer of Git, or a missing
+// or unreadable list, fails the test class.
 public sealed class GitVersionRecordFixture
 {
     public const string Prefix = "CLX-GIT-VERSION";
@@ -26,7 +28,11 @@ public sealed class GitVersionRecordFixture
         if (!result.Succeeded)
         {
             throw new InvalidOperationException(
-                $"git --version did not succeed (failure: {result.FailureKind}): '{result.StandardError.Trim()}'"
+                GitVersionRecord.DescribeFailure(
+                    result.ExitCode,
+                    result.FailureKind.ToString(),
+                    result.StandardError
+                )
             );
         }
 

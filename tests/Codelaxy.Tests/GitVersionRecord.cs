@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -11,6 +12,18 @@ internal static class GitVersionRecord
     private static readonly Regex VersionPattern = new(
         @"^git version (?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:\.windows\.\d+)?$",
         RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        TimeSpan.FromSeconds(1)
+    );
+
+    private static readonly Regex BasePattern = new(
+        @"^\d+\.\d+\.\d+$",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1)
+    );
+
+    private static readonly Regex CommitPattern = new(
+        "^[0-9a-f]{40}$",
+        RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1)
     );
 
@@ -39,6 +52,13 @@ internal static class GitVersionRecord
         return $"{match.Groups["major"].Value}.{match.Groups["minor"].Value}.{match.Groups["patch"].Value}";
     }
 
+    public static string DescribeFailure(int? exitCode, string failureKind, string standardError)
+    {
+        var code = exitCode?.ToString(CultureInfo.InvariantCulture) ?? "none";
+
+        return $"git --version did not succeed (exit code: {code}, failure: {failureKind}): '{standardError.Trim()}'";
+    }
+
     public static IReadOnlySet<string> ReadCoveredBaseVersions()
     {
         var path = Path.Combine(FindRepositoryRoot(), "docs", "git-version-coverage.json");
@@ -50,29 +70,93 @@ internal static class GitVersionRecord
             );
         }
 
+        return ParseCoveredBaseVersions(File.ReadAllText(path), path);
+    }
+
+    // Every entry is checked in full: an incomplete entry must never make a version "covered".
+    public static IReadOnlySet<string> ParseCoveredBaseVersions(string json, string source)
+    {
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
 
-            if (root.GetProperty("schema").GetInt32() != 1)
+            if (Required(root, "schema").GetInt32() != 1)
             {
-                throw new InvalidOperationException($"Unknown schema of '{path}'.");
+                throw new InvalidOperationException("unknown schema");
             }
 
-            return root.GetProperty("covered")
-                .EnumerateArray()
-                .Select(entry => entry.GetProperty("base").GetString() ?? "")
-                .ToHashSet(StringComparer.Ordinal);
+            var covered = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (var entry in Required(root, "covered").EnumerateArray())
+            {
+                var baseVersion = ReadEntry(entry);
+
+                if (!covered.Add(baseVersion))
+                {
+                    throw new InvalidOperationException(
+                        $"base version {baseVersion} is listed twice"
+                    );
+                }
+            }
+
+            return covered;
         }
         catch (Exception exception)
-            when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
+            when (exception is JsonException or InvalidOperationException or FormatException)
         {
             throw new InvalidOperationException(
-                $"The list of covered Git versions is unreadable: '{path}': {exception.Message}",
+                $"The list of covered Git versions is unreadable: '{source}': {exception.Message}",
                 exception
             );
         }
+    }
+
+    private static JsonElement Required(JsonElement element, string name)
+    {
+        return element.TryGetProperty(name, out var value)
+            ? value
+            : throw new InvalidOperationException($"missing field '{name}'");
+    }
+
+    private static string ReadEntry(JsonElement entry)
+    {
+        var baseVersion = Required(entry, "base").GetString() ?? "";
+
+        if (!BasePattern.IsMatch(baseVersion))
+        {
+            throw new InvalidOperationException($"base '{baseVersion}' is not major.minor.patch");
+        }
+
+        if (!Required(entry, "ciRun").TryGetInt64(out var ciRun) || ciRun <= 0)
+        {
+            throw new InvalidOperationException(
+                $"ciRun of {baseVersion} is not a positive integer"
+            );
+        }
+
+        var commit = Required(entry, "commit").GetString() ?? "";
+
+        if (!CommitPattern.IsMatch(commit))
+        {
+            throw new InvalidOperationException(
+                $"commit of {baseVersion} is not 40 hexadecimal characters"
+            );
+        }
+
+        foreach (var system in (string[])["windows", "linux"])
+        {
+            var full = Required(entry, system).GetString() ?? "";
+
+            if (ParseBaseVersion(full) != baseVersion)
+            {
+                throw new InvalidOperationException(
+                    $"{system} '{full}' does not have the base version {baseVersion}"
+                );
+            }
+        }
+
+        return baseVersion;
     }
 
     private static string FindRepositoryRoot()
