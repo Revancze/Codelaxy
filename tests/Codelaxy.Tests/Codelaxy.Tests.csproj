@@ -29,6 +29,9 @@
   <ProjectReference
       Include="..\Codelaxy.F10GitProxy\Codelaxy.F10GitProxy.csproj"
       ReferenceOutputAssembly="false" />
+  <ProjectReference
+      Include="..\..\src\Codelaxy.Cli\Codelaxy.Cli.csproj"
+      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>
