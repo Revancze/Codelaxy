@@ -19,6 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
  <ProjectReference Include="..\..\src\Codelaxy.Contracts\Codelaxy.Contracts.csproj" />
   <ProjectReference Include="..\..\src\Codelaxy.Core\Codelaxy.Core.csproj" />
   <ProjectReference Include="..\..\src\Codelaxy.Git\Codelaxy.Git.csproj" />
