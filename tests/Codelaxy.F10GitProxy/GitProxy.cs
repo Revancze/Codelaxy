@@ -21,6 +21,8 @@ namespace Codelaxy.F10GitProxy;
 //                added to Git's standard error; the output stays complete (N-2)
 //   All modes except "untracked" fire once: when f10-hit.bin exists the proxy only
 //   forwards, so the builder's later Git calls see the real state, not a proxy error.
+// Line 3 may also name a drift mode (P1.2 R-003: drift-worktree, drift-index,
+// drift-head); DriftProxy handles those configurations before anything below.
 internal static class GitProxy
 {
     private const string ConfigurationFileName = "f10-git-proxy.conf";
@@ -34,6 +36,13 @@ internal static class GitProxy
 
     public static async Task<int> RunAsync(string[] arguments)
     {
+        var driftExitCode = await DriftProxy.TryRunAsync(arguments);
+
+        if (driftExitCode is not null)
+        {
+            return driftExitCode.Value;
+        }
+
         var configuration = await ReadConfigurationAsync();
 
         if (configuration is null)
