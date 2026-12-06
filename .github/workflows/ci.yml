@@ -57,7 +57,17 @@ jobs:
         run: python tools/ci/warning_gate.py collect-and-check --repo-root . --baseline tools/ci/warning-baseline.json
 
       - name: Test
-        run: dotnet test --configuration Debug --no-build --no-restore
+        id: test
+        run: dotnet test --configuration Debug --no-build --no-restore --logger "trx;LogFileName=test-results.trx" --results-directory "${{ runner.temp }}/test-results"
+
+      - name: Upload test results
+        if: ${{ always() && (steps.test.conclusion == 'success' || steps.test.conclusion == 'failure') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ matrix.os }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/test-results/test-results.trx
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Golden Git configuration isolation
         run: python -B tests/verify_golden_git_config.py
