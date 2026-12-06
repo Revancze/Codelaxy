@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Codelaxy.Contracts;
 using Codelaxy.Git;
 
@@ -3397,14 +3398,10 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
+    [SupportedOSPlatform("linux")]
     public async Task BuildAsync_FailsWhenRepositoryChangesDuringCaptureOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var setupRunner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
         var wrapperDirectory = CreateTemporaryDirectory();
