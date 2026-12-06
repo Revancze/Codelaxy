@@ -1,4 +1,12 @@
 {
   "schema": 1,
-  "covered": []
+  "covered": [
+    {
+      "base": "2.56.1",
+      "ciRun": 47674369101,
+      "commit": "b42c23a2ca549d4c7a79c4b467ddb1a296bbe067",
+      "windows": "git version 2.56.1.windows.1",
+      "linux": "git version 2.56.1"
+    }
+  ]
 }
