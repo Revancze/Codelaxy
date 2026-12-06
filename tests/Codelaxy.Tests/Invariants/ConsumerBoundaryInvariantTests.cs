@@ -18,7 +18,9 @@ namespace Codelaxy.Tests.Invariants;
 // A consumer may use from Codelaxy.Git only the snapshot entry point listed in AllowedGitMembers
 // (a closed list: any other type or member, including a public type added later, is a violation). It may
 // not start processes, reach code by reflection through the listed APIs, call native code, or name a
-// .git directory in a string literal.
+// .git directory in a string literal. The assemblies a consumer may reference are a closed list as well
+// (Codelaxy.Contracts, Codelaxy.Core, Codelaxy.Git and System.*), so a library that reads repositories on
+// its own (for example a third-party Git library) is a violation.
 //
 // What this test does NOT guarantee (stated plainly):
 // - No consumer exists yet (Codelaxy.Cli prints "Hello, World!", Codelaxy.Core has no sources). The
@@ -29,6 +31,8 @@ namespace Codelaxy.Tests.Invariants;
 // - Reflection is blocked only through the listed APIs; dynamic, expression trees or other indirect
 //   ways are not enumerated.
 // - Only the assemblies of the classified projects are read.
+// - The lists of allowed members and referenced assemblies grow only by a deliberate change of this test;
+//   an assembly whose name starts with "System." is trusted as it is.
 public sealed class ConsumerBoundaryInvariantTests
 {
     private const string GitAssembly = "Codelaxy.Git";
@@ -56,6 +60,16 @@ public sealed class ConsumerBoundaryInvariantTests
         ],
         ["Codelaxy.Git.GitProcessRunner"] = [".ctor/0"],
     };
+
+    // Closed list of assemblies a consumer may reference, besides those whose name starts with "System.".
+    // Today the three consumers reference only System.* assemblies (System.Runtime, System.Console,
+    // System.Collections, System.Memory, System.Text.Json).
+    private static readonly string[] AllowedReferencedAssemblies =
+    [
+        "Codelaxy.Contracts",
+        "Codelaxy.Core",
+        GitAssembly,
+    ];
 
     private static readonly string[] ForbiddenTypes =
     [
@@ -130,11 +144,31 @@ public sealed class ConsumerBoundaryInvariantTests
 
         return
         [
+            .. InspectAssemblyReferences(consumer, metadata),
             .. InspectTypeReferences(consumer, metadata),
             .. InspectMemberReferences(consumer, metadata),
             .. InspectStringLiterals(consumer, metadata),
             .. InspectNativeCalls(consumer, metadata),
         ];
+    }
+
+    private static IEnumerable<string> InspectAssemblyReferences(
+        string consumer,
+        MetadataReader metadata
+    )
+    {
+        foreach (var handle in metadata.AssemblyReferences)
+        {
+            var name = metadata.GetString(metadata.GetAssemblyReference(handle).Name);
+
+            if (
+                !name.StartsWith("System.", StringComparison.Ordinal)
+                && !AllowedReferencedAssemblies.Contains(name, StringComparer.Ordinal)
+            )
+            {
+                yield return $"{consumer}: referenced assembly {name} is not on the allow-list";
+            }
+        }
     }
 
     private static IEnumerable<string> InspectTypeReferences(
