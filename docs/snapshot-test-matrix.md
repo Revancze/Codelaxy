@@ -26,16 +26,16 @@ Every mode Git can store, and every kind of object that can appear untracked.
 |---|---|---|---|
 | regular file `100644` | ✅ ChangesWorkingTreeFingerprintWhenContentChanges | ✅ ChangesWorkingTreeFingerprintWhenUntrackedContentChanges | |
 | executable file `100755` | ✅ covered by 5 executable/fileMode tests | ✅ Linux: BuildAsync_ChangesWorkingTreeIdentityWhenUntrackedExecutableBitChangesOnLinux | Linux: the observer reads the executable bit of an untracked file, and the bit counts in W. Windows: the observer does not read an executable bit and records untracked regular files as `100644`. |
-| empty file | ✅ DistinguishesDeletedAndEmptyTrackedFile | ❓ | |
+| empty file | ✅ DistinguishesDeletedAndEmptyTrackedFile | ✅ CountsEmptyUntrackedFile | |
 | symlink to file `120000` | ✅ tracked symlink tests | ✅ untracked symlink tests | hashes link target text |
 | symlink retargeted, same content | ✅ W changes | ✅ W changes | |
 | dangling symlink | ✅ supported | ✅ supported | legal Git state |
 | symlink to directory | ✅ supported | ✅ supported | |
 | symlink pointing outside repo | ✅ independent of external target content | ✅ same | |
-| gitlink / submodule `160000` | 📝 reported failure (`hash-object` on directory); support decision pending | ➖ | observed on Windows; regression test and scope decision pending |
-| nested repository | ➖ | 📝 reported failure (`dir/` passed to `hash-object`); support decision pending | observed under `.claude/worktrees/`; reproduce independently |
-| linked worktree inside worktree | ➖ | 📝 suspected nested-repository failure mode; decision pending | requires independent test |
-| empty directory | ➖ | ❓ | Git ignores it; W should not change 📝 |
+| gitlink / submodule `160000` | ✅ refused: RefusesTrackedGitlink (submodule initialised and not initialised) | ➖ | BuildAsync returns the diagnostic `Tracked gitlink '…' is not yet supported for exact working-tree observation.` without a Snapshot. |
+| nested repository | ➖ | 📝 reported failure (`dir/` passed to `hash-object`); support decision pending | observed under `.claude/worktrees/`; reproduce independently. Ignored by the `.gitignore` of the project it lies outside the observed scope: ✅ LeavesOutNestedRepositoryIgnoredByGitignore |
+| linked worktree inside worktree | ➖ | 📝 suspected nested-repository failure mode; decision pending | requires independent test. Ignored by the `.gitignore` of the project it lies outside the observed scope: ✅ LeavesOutNestedWorktreeIgnoredByGitignore |
+| empty directory | ➖ | ✅ IgnoresEmptyDirectories | Git does not list it; H, I, S and W do not change |
 | sparse index directory `040000` | ❓ | ➖ | only with sparse index |
 
 ## 2. State transitions
@@ -54,15 +54,15 @@ What each change must and must not do to the four fingerprints.
 | staged rename | = | ≠ | ≠ | ≠ | ✅ ChangesIndexAndStagedFingerprintsForStagedRename |
 | staged copy | = | ≠ | ≠ | ≠ | ✅ RepresentsStagedCopyByHardState |
 | merge conflict (stages 1/2/3) | = | ≠ | ≠ | ≠ | ✅ SupportsUnmergedRepositoryState |
-| new commit with identical tree, unchanged canonical index and materialized state | ≠ | = | ≠ | = | ❓ semantic expectation; runtime test pending |
-| switch branch name, same HEAD, index and materialized state | = | = | = | = | ❓ branch/ref name must not affect identity; runtime test pending |
+| new commit with identical tree, unchanged canonical index and materialized state | ≠ | = | ≠ | = | ✅ ChangesHeadAndStagedIdentityForNewCommitWithSameTree |
+| switch branch name, same HEAD, index and materialized state | = | = | = | = | ✅ DoesNotDependOnBranchName (branch renamed; another branch at the same commit) |
 | checkout different repository state | depends | depends | depends | depends | 📝 define exact fixture before asserting fingerprint transitions |
-| touch file (mtime only) | = | = | = | = | ❓ runtime test missing; only static timestamp invariant exists |
-| index stat refresh (`git status` without optional-locks guard) | = | = | = | = | ❓ |
-| edit ignored file | = | = | = | = | ❓ |
-| file ignored only by `.git/info/exclude` | = | = | = | ≠ | 📝 policy: intentionally counted in W; observer-local excludes must not change snapshot identity |
+| touch file (mtime only) | = | = | = | = | ✅ DoesNotDependOnModificationTime (tracked and untracked file) |
+| index stat refresh (`git status` without optional-locks guard) | = | = | = | = | ✅ DoesNotDependOnIndexStatData |
+| edit ignored file | = | = | = | = | ✅ IgnoresFileIgnoredByGitignore; nested `.gitignore` files and negated patterns: FollowsNestedGitignoreAndNegation |
+| file ignored only by `.git/info/exclude` | = | = | = | ≠ | ✅ the file counts in W, and adding the rule changes nothing: CountsFileIgnoredOnlyByInfoExclude; two repositories with the same content and different local rules have the same H, I, S and W: SameContentHasSameIdentityUnderDifferentLocalIgnoreRules |
 | symlink retargeted, same content | = | = | = | ≠ | ✅ tracked + untracked retarget tests on Linux |
-| CRLF ↔ LF on disk, same blob | = | = | = | 📝 | byte-exact or Git-semantic? |
+| CRLF ↔ LF on disk, same blob | = | = | = | ≠ | ✅ byte-exact: DistinguishesLineEndingsOfTrackedFileWithSameBlob; under three `.gitattributes` settings that keep the blob the same, and under `-text`, where Git itself sees another blob: DistinguishesLineEndingsWhateverGitattributesSay; untracked file: DistinguishesLineEndingsOfUntrackedFile; one commit checked out with `core.autocrlf` `true` and `false`: DistinguishesCheckoutsOfSameCommitWithDifferentLineEndings |
 | Windows chmod | ➖ | ➖ | ➖ | ➖ | NTFS has no executable bit |
 
 ## 3. Configuration and environment independence
@@ -73,14 +73,15 @@ Snapshot identity must not depend on how the observer is configured.
 |---|---|
 | `status.renames` | ✅ FingerprintsDoNotDependOnStatusRenameConfiguration |
 | `core.autocrlf` | ✅ FingerprintsDoNotDependOnCoreAutoCrlfConfiguration |
-| repository-declared clean filter (`filter.<name>.clean`) with `core.autocrlf=true` | ✅ untracked files, Windows + Linux: BuildAsync_DoesNotRunCleanFilterOrConvertUntrackedFileWithAutoCrlf. The test first proves, with the same fixture, that where filters are allowed the filter runs and the blob is converted (LF, pinned blob ID); then that `--no-filters` hashes the bytes on disk (pinned CRLF blob ID); then that BuildAsync runs no filter (marker file absent) and produces the same W as a control repository without the filter and with `core.autocrlf=false`. It fails, with an F12 message, when the untracked batch loses `--no-filters` (checked on Windows and Linux, audit run 2026-10-28). Tracked files: dropping `--no-filters` from the tracked batch is killed on Windows by FingerprintsDoNotDependOnCoreAutoCrlfConfiguration (not run on Linux); a clean filter on a tracked file has no dedicated test ❓ |
+| repository-declared clean filter (`filter.<name>.clean`) with `core.autocrlf=true` | ✅ untracked files, Windows + Linux: BuildAsync_DoesNotRunCleanFilterOrConvertUntrackedFileWithAutoCrlf. The test first proves, with the same fixture, that where filters are allowed the filter runs and the blob is converted (LF, pinned blob ID); then that `--no-filters` hashes the bytes on disk (pinned CRLF blob ID); then that BuildAsync runs no filter (marker file absent) and produces the same W as a control repository without the filter and with `core.autocrlf=false`. It fails, with an F12 message, when the untracked batch loses `--no-filters` (checked on Windows and Linux, audit run 2026-10-28). Tracked files, Windows + Linux, without `core.autocrlf`: ✅ BuildAsync_DoesNotRunCleanFilterForTrackedFile, with the same kind of positive control; BuildAsync runs no filter (marker file absent) and gives the same H, I, S and W as a control repository without the filter. It fails when the tracked batch loses `--no-filters`, and so does FingerprintsDoNotDependOnCoreAutoCrlfConfiguration (mutation run 2026-12-07, Windows and Linux, not a CI run). |
 | `core.excludesFile` | ✅ FingerprintsDoNotDependOnCoreExcludesFile |
+| Git configuration after an observation | ✅ BuildAsync_LeavesGitConfigurationUnchanged (the listing of the configuration with its origins is the same before and after; a changed setting is noticed) |
 | `core.fileMode` | ✅ FileModeConfigurationDoesNotChangeExecutableWorkingTreeIdentityOnLinux |
 | `core.symlinks` | ✅ SupportsTrackedSymlinkMaterializedAsRegularFileWhenCoreSymlinksFalse + UsesSameWorkingTreeFingerprintForMaterializedAndNativeTrackedSymlinkOnLinux |
-| `core.ignoreCase` | ❓ identity independence untested; with `true`, a case-only rename never yields a Snapshot blind to it (see §5) |
+| `core.ignoreCase` | ✅ FingerprintsDoNotDependOnCoreIgnoreCase (no path differs in case); with `true`, a case-only rename never yields a Snapshot blind to it (see §5) |
 | inherited `GIT_*` repository-local variables | ✅ Invariants/GitEnvironmentInvariantTests + drift test |
 | console code page (e.g. 852) | ✅ CreateProcessStartInfo_PinsRedirectedGitOutputToUtf8 |
-| `core.untrackedCache` | ❓ independent probe pending |
+| `core.untrackedCache` | ✅ FingerprintsDoNotDependOnCoreUntrackedCache (filled cache; cache older than the files) |
 
 ## 4. Repository kinds
 
@@ -89,9 +90,9 @@ Snapshot identity must not depend on how the observer is configured.
 | SHA-1 | ✅ (all tests) | |
 | SHA-256 | ✅ SupportsSha256Repository | |
 | unborn HEAD (no commit yet) | 📝 reported rejection by `rev-parse --verify HEAD` | decide whether to represent unborn HEAD or fail conservatively |
-| detached HEAD | ❓ | covered in discovery, not in snapshot |
-| linked worktree as the observed repo | ❓ | |
-| shallow clone | ❓ | H is commit oid; likely fine |
+| detached HEAD | ✅ DetachedHeadHasSameIdentityAsBranch | same H, I, S and W as on a branch at the same commit |
+| linked worktree as the observed repo | ✅ LinkedWorktreeHasSameIdentityAsMainWorktreeInSameState | supported as the root of the observation; same H, I, S and W as the main worktree in the same state, clean and changed |
+| shallow clone | ✅ ShallowCloneHasSameIdentityAsFullClone | same H, I, S and W as a full clone at the same commit |
 | sparse checkout | ❓ | skip-worktree entries missing on disk |
 | bare repository | ✅ Invariants/SnapshotBuild_ReturnsNoSnapshotForBareRepository | diagnostic, no snapshot |
 | outside any repository | ✅ Invariants/SnapshotBuild_ReturnsNoSnapshotOutsideRepository | |
@@ -109,8 +110,8 @@ Snapshot identity must not depend on how the observer is configured.
 | untracked path that Git lists but that cannot be observed | ✅ Windows: a file named `NUL`. ✅ Linux: a file or a symbolic link whose directory loses its search permission (`r--r--r--`) after Git listed it, unprivileged user | BuildAsync returns a diagnostic without a Snapshot. Before the fix of pull request #30 an exception left BuildAsync: `IOException` on Windows, `UnauthorizedAccessException` on Linux. Tests: BuildAsync_ReturnsDiagnosticWhenUntrackedPathCannotBeObservedOnWindows, BuildAsync_ReturnsDiagnosticWhenUntrackedPathCannotBeObservedOnLinux (a test-only Git proxy removes the search permission right after Git's clean listing; a file and a symbolic link; each test is skipped visibly on the other system, the Linux test also for a privileged process). A directory that is already `r--r--r--` when Git lists it makes Git warn; that case belongs to the next row. Other names and permission states were not searched exhaustively. |
 | directory that Git cannot read (reported only as a warning) | ✅ Windows: a directory the user may not list (ACL) and a path too long for Git (`core.longpaths=false`). ✅ Linux: a directory with mode `000` and with mode `r--r--r--`, unprivileged user. ✅ all platforms: a warning that a test-only Git proxy adds to a complete listing | `git ls-files --others` prints a warning and exits with 0. Its listing then either leaves the directory's content out (ACL, long path, `000`) or contains it without the directory's `.gitignore` having been read (`r--r--r--`). A successful enumeration with any text on standard error therefore ends in a diagnostic (`Unable to enumerate untracked files: …`) without a Snapshot; Git's text is not inspected, because the runner does not set Git's language. Tests: BuildAsync_ReturnsDiagnosticWhenGitCannotListDirectoryOnWindows, BuildAsync_ReturnsDiagnosticWhenPathIsTooLongForGitOnWindows, BuildAsync_ReturnsDiagnosticWhenGitWarnsAboutUnreadableDirectoryOnLinux, BuildAsync_ReturnsDiagnosticWhenUntrackedEnumerationWritesToStandardError. The first three first check that Git exited with 0, warned and still listed the readable `other.txt`; the Windows tests are skipped visibly on Linux, the Linux test on Windows and for a privileged process. The fourth runs on all platforms and checks that the proxy acted on a complete listing, so the decision rests on standard error alone. Known limitation of availability: any warning of this command, even a harmless one, prevents a Snapshot until its cause is removed (observed in a probe, not pinned by a test: the deprecated key `core.fsyncObjectFiles`, Git 2.53 on Linux). |
 | untracked names that differ only by a trailing dot or space | ✅ Windows: `a` next to `a.`, and `a` next to `a ` (both created through the extended-length path). ➖ Linux | The ordinary Win32 path of `a.` or `a ` opens `a`. Git lists both names and then cannot open the alias, so BuildAsync returns a diagnostic (`Unable to hash untracked files: …`) without a Snapshot. The failure matters: a builder that read untracked content through .NET would hash the alias with the content of `a` and claim a state that is not on disk. Test: BuildAsync_ReturnsDiagnosticWhenUntrackedNameDiffersOnlyByTrailingDotOrSpaceOnWindows (both suffixes; it first checks that both entries exist, that Git lists both without a warning and that the ordinary .NET path of the alias opens `a`; skipped visibly on other systems). The test pins the outcome, not Git's text. Ignoring the failed `git hash-object` alone does not yet give a Snapshot, because the check of Git's output stops the builder (observed in a mutation run, not pinned by a test). A tracked pair cannot be created, because `git add` refuses the alias (observed in a probe, not pinned by a test). |
-| filename differing only in case | ✅ with `core.ignoreCase=true`, never a Snapshot blind to the rename: BuildAsync_DoesNotLoseCaseOnlyRenamedTrackedFileWhenGitIgnoresCase (all platforms) + BuildAsync_DoesNotLoseCaseOnlyRenamedTrackedFileOnWindows | The tests accept either a refusal ("Case-only path mismatch") or a correctly distinct W. The current implementation refuses. `core.ignoreCase=false` ❓ |
-| symlink target with invalid UTF-8 bytes (Unix) | untracked ✅ never merged: BuildAsync_DoesNotMergeSymlinkTargetsWithDifferentInvalidUtf8OnLinux; tracked ❓ untested | The test accepts either a refusal or a distinct W. The current implementation refuses a lossily decoded target. Tracked symlinks pass through the same check in code, but no test proves it. Arbitrary target-byte fidelity stays unsupported. |
+| filename differing only in case | ✅ with `core.ignoreCase=true`, never a Snapshot blind to the rename: BuildAsync_DoesNotLoseCaseOnlyRenamedTrackedFileWhenGitIgnoresCase (all platforms) + BuildAsync_DoesNotLoseCaseOnlyRenamedTrackedFileOnWindows | The tests accept either a refusal ("Case-only path mismatch") or a correctly distinct W. The current implementation refuses. `core.ignoreCase=false`: ✅ a Snapshot whose W counts the rename and the content under the new name: BuildAsync_CountsCaseOnlyRenameWhenGitDistinguishesCase (all platforms) |
+| symlink target with invalid UTF-8 bytes (Unix) | untracked ✅ never merged: BuildAsync_DoesNotMergeSymlinkTargetsWithDifferentInvalidUtf8OnLinux; tracked ✅ refused: BuildAsync_RefusesTrackedSymbolicLinkWithInvalidUtf8TargetOnLinux | The test for untracked links accepts either a refusal or a distinct W; the test for a tracked link pins the refusal. The current implementation refuses a lossily decoded target. Arbitrary target-byte fidelity stays unsupported. |
 
 ## 6. Platforms
 
