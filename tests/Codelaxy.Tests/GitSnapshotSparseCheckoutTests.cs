@@ -23,6 +23,8 @@ public sealed class GitSnapshotSparseCheckoutTests
 
     private const string AdviceKey = "advice.sparseIndexExpanded";
 
+    private static readonly string[] AdviceOn = ["-c", AdviceKey + "=true"];
+
     [Fact]
     public async Task BuildAsync_SkipWorktreeFlagOfFileOnDiskDoesNotChangeIdentity()
     {
@@ -125,11 +127,12 @@ public sealed class GitSnapshotSparseCheckoutTests
             await GitSnapshotTestArea.WriteAsync(reference, path, content!);
         }
 
-        // Positive control: without the switch, Git's listing writes to standard error.
-        var listing = await ListUntrackedAsync(area, repository);
+        // Positive control: with the advice turned on explicitly, so that the user's own Git
+        // configuration cannot hide it, Git's listing writes to standard error.
+        var listing = await ListUntrackedAsync(area, repository, AdviceOn);
         Assert.True(listing.Succeeded, listing.StandardError);
         Assert.NotEqual("", listing.StandardError);
-        Assert.Equal("", (await ListUntrackedAsync(area, reference)).StandardError);
+        Assert.Equal("", (await ListUntrackedAsync(area, reference, AdviceOn)).StandardError);
 
         var expected = await area.SnapshotAsync(reference);
         var byDefault = await area.SnapshotAsync(repository);
@@ -347,7 +350,7 @@ public sealed class GitSnapshotSparseCheckoutTests
         string repository
     )
     {
-        var both = await ListUntrackedAsync(area, repository);
+        var both = await ListUntrackedAsync(area, repository, AdviceOn);
         var warning = await ListUntrackedAsync(area, repository, "-c", AdviceKey + "=false");
         Assert.True(both.Succeeded);
         Assert.True(warning.Succeeded);
