@@ -9,6 +9,8 @@ public sealed class GitSnapshotBuilder
 {
     private const int SnapshotSchemaVersion = 1;
 
+    private const string SparseIndexAdviceOff = "advice.sparseIndexExpanded=false";
+
     private static readonly TimeSpan GitCommandTimeout = TimeSpan.FromMinutes(2);
 
     // Throws on unpaired surrogates instead of encoding them as U+FFFD, so two
@@ -520,10 +522,21 @@ public sealed class GitSnapshotBuilder
             trackedParts.ToArray()
         );
 
+        // Decision of the maintainer of 2026-12-07: Git's advice that it expanded a sparse
+        // index is not a failure of the listing, and the observer's configuration decides
+        // whether it is printed. It is turned off for this call only; the rule below
+        // (P1.2-CR-003) stays as it is.
         var untrackedResult = await RunRepositoryReadOnlyAsync(
             startDirectory,
             repository.TopLevel,
-            ["ls-files", "--others", "--exclude-per-directory=.gitignore", "-z"],
+            [
+                "-c",
+                SparseIndexAdviceOff,
+                "ls-files",
+                "--others",
+                "--exclude-per-directory=.gitignore",
+                "-z",
+            ],
             cancellationToken
         );
 
