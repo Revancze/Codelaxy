@@ -167,14 +167,15 @@ public sealed partial class GitSnapshotVanishedUntrackedF10Tests
             await DeployProxyAsync(realGit, proxyDirectory, "sub/entry.txt");
             var proxyExecutable = await ArmProxyModeAsync(proxyDirectory, "stderr");
 
+            var hitPath = Path.Combine(proxyDirectory, "f10-hit.bin");
+
             await AssertEnumerationFailureAsync(
                 new GitProcessRunner(proxyExecutable),
-                repositoryPath
+                repositoryPath,
+                hitPath
             );
 
-            // Positive control: the proxy acted on a complete listing.
-            var hitPath = Path.Combine(proxyDirectory, "f10-hit.bin");
-            Assert.True(File.Exists(hitPath), "The proxy did not intercept the enumeration.");
+            // The proxy acted on a complete listing.
             Assert.Equal(
                 "other.txt\0sub/entry.txt\0",
                 Encoding.UTF8.GetString(await File.ReadAllBytesAsync(hitPath))
@@ -302,7 +303,8 @@ public sealed partial class GitSnapshotVanishedUntrackedF10Tests
 
     private static async Task AssertEnumerationFailureAsync(
         GitProcessRunner git,
-        string repositoryPath
+        string repositoryPath,
+        string? hitPath = null
     )
     {
         GitSnapshotBuildResult? observed = null;
@@ -310,6 +312,15 @@ public sealed partial class GitSnapshotVanishedUntrackedF10Tests
         {
             observed = await new GitSnapshotBuilder(git).BuildAsync(repositoryPath);
         });
+
+        // Positive control, before any claim about the result: the proxy acted.
+        if (hitPath is not null)
+        {
+            Assert.True(
+                File.Exists(hitPath),
+                "The proxy did not intercept the enumeration. " + observed?.Diagnostic
+            );
+        }
 
         Assert.Null(exception);
         Assert.NotNull(observed);
