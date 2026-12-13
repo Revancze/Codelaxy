@@ -944,15 +944,7 @@ public class GitExecutableResolutionSecurityTests
 
             var path = Path.Combine(directory, GitFileName);
 
-            File.WriteAllText(path, "#!/bin/sh\n: > \"$0.ran\"\n");
-
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(
-                    path,
-                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
-                );
-            }
+            TestExecutable.WriteScript(path, "#!/bin/sh\n: > \"$0.ran\"\n");
 
             return path;
         }

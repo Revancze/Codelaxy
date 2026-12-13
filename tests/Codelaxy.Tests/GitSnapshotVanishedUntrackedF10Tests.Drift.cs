@@ -61,7 +61,10 @@ public sealed partial class GitSnapshotVanishedUntrackedF10Tests
 
             // Prove the proxy changed the repository, and only the intended parts.
             var hitPath = Path.Combine(proxyDirectory, "f10-hit.bin");
-            Assert.True(File.Exists(hitPath), "The proxy did not change the repository.");
+            Assert.True(
+                File.Exists(hitPath),
+                "The proxy did not change the repository. " + observed?.Diagnostic
+            );
             Assert.Equal(
                 mode + "\n",
                 Encoding.UTF8.GetString(await File.ReadAllBytesAsync(hitPath))

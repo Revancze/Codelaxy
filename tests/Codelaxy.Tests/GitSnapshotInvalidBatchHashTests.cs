@@ -79,15 +79,7 @@ public sealed class GitSnapshotInvalidBatchHashTests
                 + "fi\n"
                 + "exec git \"$@\"\n";
 
-            await File.WriteAllTextAsync(wrapperPath, wrapperScript);
-
-            File.SetUnixFileMode(
-                wrapperPath,
-                File.GetUnixFileMode(wrapperPath)
-                    | UnixFileMode.UserExecute
-                    | UnixFileMode.GroupExecute
-                    | UnixFileMode.OtherExecute
-            );
+            TestExecutable.WriteScript(wrapperPath, wrapperScript);
 
             var builder = new GitSnapshotBuilder(new GitProcessRunner(wrapperPath));
 
@@ -95,7 +87,7 @@ public sealed class GitSnapshotInvalidBatchHashTests
 
             Assert.True(
                 File.Exists(wrapperPath + ".hit"),
-                "Fake Git did not intercept batch hashing."
+                "Fake Git did not intercept batch hashing. " + result.Diagnostic
             );
 
             Assert.Equal(2, (await File.ReadAllLinesAsync(wrapperPath + ".stdin")).Length);
