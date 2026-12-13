@@ -570,6 +570,15 @@ public sealed class GitSnapshotBuilder
 
         Array.Sort(untrackedPaths, StringComparer.Ordinal);
 
+        // P1.2-D-002: Git lists a nested repository or worktree as one entry that ends in '/',
+        // not as its files. Its content cannot be observed, so it is refused before any entry
+        // is read from disk or hashed; it is never left out. Naming the first such entry in
+        // the order above keeps the result independent of the order of Git's output.
+        if (untrackedPaths.FirstOrDefault(path => path.EndsWith('/')) is { } nestedPath)
+        {
+            return Failure(NestedRepositoryDiagnostic(nestedPath));
+        }
+
         var untrackedParts = new List<string>(untrackedPaths.Length * 8);
 
         if (untrackedPaths.Length > 0)
@@ -909,6 +918,10 @@ public sealed class GitSnapshotBuilder
     private static string UnsupportedPathDiagnostic(string path) =>
         $"Path '{path}' is not valid UTF-8, contains invalid UTF-16, or contains U+FFFD; "
         + "such paths are not supported for exact observation.";
+
+    private static string NestedRepositoryDiagnostic(string path) =>
+        $"'{path.TrimEnd('/')}' is a nested repository or worktree inside the observed working "
+        + "tree; its content cannot be observed, so no Snapshot was produced.";
 
     private static GitSnapshotBuildResult Failure(string diagnostic)
     {
