@@ -175,6 +175,66 @@ public sealed class GitSnapshotNestedRepositoryTests
         }
     }
 
+    // Entries named .git are outside the observed scope at every level: Git never lists them.
+    [Theory]
+    [InlineData("directory/.git")]
+    [InlineData("directory/.git/file.txt")]
+    public async Task BuildAsync_LeavesOutEntriesNamedDotGit(string path)
+    {
+        using var area = new GitSnapshotTestArea();
+        var repository = await area.CreateRepositoryAsync("repository");
+        await GitSnapshotTestArea.WriteAsync(repository, path, "gitdir: does-not-exist\n");
+        await GitSnapshotTestArea.WriteAsync(repository, "directory/file.txt", "file\n");
+        Assert.Equal(
+            "directory/file.txt\0",
+            await area.GitAsync(repository, "ls-files", "--others", "-z")
+        );
+        var before = await area.SnapshotAsync(repository);
+
+        await GitSnapshotTestArea.WriteAsync(repository, path, "gitdir: neither-does-this\n");
+
+        Assert.Equal("", GitSnapshotTestArea.Changed(before, await area.SnapshotAsync(repository)));
+    }
+
+    // Only a rule for the directory itself takes a nested repository out of the scope.
+    [Fact]
+    public async Task BuildAsync_RefusesNestedRepositoryWhenGitignoreNamesOnlyItsFiles()
+    {
+        using var area = new GitSnapshotTestArea();
+        var repository = await area.CreateRepositoryAsync("repository");
+        await GitSnapshotTestArea.WriteAsync(repository, ".gitignore", "/nested/*\n");
+        await area.CommitAllAsync(repository, "ignore");
+        await CreateNestedAsync(area, Path.Combine("repository", "nested"), withCommit: true);
+
+        await AssertRefusedAsync(area, repository, "nested");
+    }
+
+    [Fact]
+    public async Task BuildAsync_LeavesOutFileIgnoredInsideNestedRepositoryWithTrackedFile()
+    {
+        using var area = new GitSnapshotTestArea();
+        var repository = await area.CreateRepositoryAsync("repository");
+        await GitSnapshotTestArea.WriteAsync(repository, "nested/a.txt", "a\n");
+        await area.CommitAllAsync(repository, "tracked inside");
+        await CreateNestedAsync(area, Path.Combine("repository", "nested"), withCommit: false);
+        await GitSnapshotTestArea.WriteAsync(repository, "nested/.gitignore", "ignored.txt\n");
+        await GitSnapshotTestArea.WriteAsync(repository, "nested/ignored.txt", "ignored\n");
+        Assert.Contains(
+            "nested/ignored.txt\0",
+            await area.GitAsync(repository, "ls-files", "--others", "-z"),
+            StringComparison.Ordinal
+        );
+        var before = await area.SnapshotAsync(repository);
+
+        await GitSnapshotTestArea.WriteAsync(repository, "nested/ignored.txt", "edited\n");
+        var ignoredEdited = await area.SnapshotAsync(repository);
+        Assert.Equal("", GitSnapshotTestArea.Changed(before, ignoredEdited));
+
+        await GitSnapshotTestArea.WriteAsync(repository, "nested/file.txt", "edited\n");
+        var listedEdited = await area.SnapshotAsync(repository);
+        Assert.Equal("W", GitSnapshotTestArea.Changed(before, listedEdited));
+    }
+
     [Fact]
     public async Task BuildAsync_LeavesBothRepositoriesUnchangedWhenRefusing()
     {
@@ -248,7 +308,7 @@ public sealed class GitSnapshotNestedRepositoryTests
     }
 
     private static string NestedDiagnostic(string path) =>
-        $"'{path}' is a nested repository or worktree inside the observed working tree; "
+        $"Git treats '{path}' as a nested repository or worktree inside the observed working tree; "
         + "its content cannot be observed, so no Snapshot was produced.";
 
     // Git lists the directory as one entry, and BuildAsync refuses it by name.

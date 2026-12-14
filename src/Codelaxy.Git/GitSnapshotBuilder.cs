@@ -314,6 +314,26 @@ public sealed class GitSnapshotBuilder
 
             if (observation.Kind == WorkingTreeEntryKind.Directory)
             {
+                // P1.2-D-002: when this directory is a repository or worktree, Git does not
+                // list it or its files as untracked, so its content would be left out. Any
+                // entry named .git is refused, whether Git takes it for a repository or not. A
+                // file system may take .GIT for .git whatever core.ignoreCase says, so a name
+                // that differs only in case is refused too.
+                var dotGitResult = new WorkingTreeEntryObserver(
+                    fileSystemTopLevel,
+                    gitIgnoresCase: true
+                ).Observe(trackedPath + "/.git");
+
+                if (!dotGitResult.Succeeded)
+                {
+                    return Failure(dotGitResult.Diagnostic);
+                }
+
+                if (dotGitResult.Observation!.Kind != WorkingTreeEntryKind.Missing)
+                {
+                    return Failure(ReplacedTrackedPathDiagnostic(trackedPath));
+                }
+
                 trackedStates[trackedPath] = "type-conflict";
                 trackedKinds[trackedPath] = "directory";
 
@@ -920,8 +940,12 @@ public sealed class GitSnapshotBuilder
         + "such paths are not supported for exact observation.";
 
     private static string NestedRepositoryDiagnostic(string path) =>
-        $"'{path.TrimEnd('/')}' is a nested repository or worktree inside the observed working "
-        + "tree; its content cannot be observed, so no Snapshot was produced.";
+        $"Git treats '{path.TrimEnd('/')}' as a nested repository or worktree inside the observed "
+        + "working tree; its content cannot be observed, so no Snapshot was produced.";
+
+    private static string ReplacedTrackedPathDiagnostic(string path) =>
+        $"Tracked path '{path}' is a directory that contains '.git' in the observed working tree; "
+        + "its content cannot be observed reliably, so no Snapshot was produced.";
 
     private static GitSnapshotBuildResult Failure(string diagnostic)
     {
