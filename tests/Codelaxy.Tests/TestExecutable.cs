@@ -40,11 +40,25 @@ internal static class TestExecutable
         };
 
         using var process = Process.Start(startInfo)!;
-        process.StandardInput.Write(standardInput);
-        process.StandardInput.Close();
+        string? writeError = null;
+
+        try
+        {
+            process.StandardInput.Write(standardInput);
+            process.StandardInput.Close();
+        }
+        catch (IOException exception)
+        {
+            // The child ended before it read everything; its standard error says why.
+            writeError = exception.Message;
+        }
+
         var standardError = process.StandardError.ReadToEnd();
         process.WaitForExit();
 
-        Assert.True(process.ExitCode == 0, $"{program} failed: {standardError}");
+        Assert.True(
+            process.ExitCode == 0 && writeError is null,
+            $"{program} failed: {standardError}{writeError}"
+        );
     }
 }

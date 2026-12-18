@@ -117,6 +117,90 @@ public sealed class GitSnapshotReplacedTrackedPathTests
         Assert.Equal(ReplacedDiagnostic("x"), await area.RefusalAsync(repository));
     }
 
+    // A .git that is a link is refused like any other. With a target Git follows it, takes x for a
+    // repository and lists nothing; without one Git lists the file next to it.
+    [LinuxOnlyTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BuildAsync_RefusesSymbolicLinkNamedDotGitInPlaceOfTrackedFileOnLinux(
+        bool targetExists
+    )
+    {
+        using var area = new GitSnapshotTestArea();
+        var repository = await CreateRepositoryWithAsync(area, "x");
+        var (dotGit, target) = await MoveDotGitOutsideAsync(area, repository);
+        File.CreateSymbolicLink(dotGit, targetExists ? target : target + "-missing");
+
+        Assert.NotNull(new FileInfo(dotGit).LinkTarget);
+
+        if (targetExists)
+        {
+            await AssertNotListedAsync(area, repository);
+        }
+        else
+        {
+            Assert.Equal(
+                "x/tracked.txt\0",
+                await area.GitAsync(repository, "ls-files", "--others", "-z")
+            );
+        }
+
+        Assert.Equal(ReplacedDiagnostic("x"), await area.RefusalAsync(repository));
+    }
+
+    [WindowsOnlyFact]
+    public async Task BuildAsync_RefusesJunctionNamedDotGitInPlaceOfTrackedFileOnWindows()
+    {
+        using var area = new GitSnapshotTestArea();
+        var repository = await CreateRepositoryWithAsync(area, "x");
+        var (dotGit, target) = await MoveDotGitOutsideAsync(area, repository);
+        GitSnapshotJunctionPathTests.CreateJunction(dotGit, target);
+
+        try
+        {
+            Assert.Equal(
+                Codelaxy.Git.WindowsReparseTag.MountPoint,
+                Codelaxy.Git.WindowsReparseTag.TryRead(dotGit)
+            );
+            await AssertNotListedAsync(area, repository);
+            Assert.Equal(ReplacedDiagnostic("x"), await area.RefusalAsync(repository));
+        }
+        finally
+        {
+            // A junction is removed on its own; a recursive delete refuses it.
+            Directory.Delete(dotGit);
+        }
+    }
+
+    // Only the name .git itself is refused: the files next to it count in W like any other.
+    [Fact]
+    public async Task BuildAsync_ObservesNamesThatStartWithDotGitInPlaceOfTrackedFile()
+    {
+        using var area = new GitSnapshotTestArea();
+        var repository = await CreateRepositoryWithAsync(area, "x");
+        File.Delete(Path.Combine(repository, "x"));
+        string[] paths = ["x/.gitattributes", "x/.github/file.txt", "x/.gitignore"];
+
+        foreach (var path in paths)
+        {
+            await GitSnapshotTestArea.WriteAsync(repository, path, "# similar\n");
+        }
+
+        Assert.Equal(
+            string.Join('\0', paths) + "\0",
+            await area.GitAsync(repository, "ls-files", "--others", "-z")
+        );
+        var before = await area.SnapshotAsync(repository);
+
+        foreach (var path in paths)
+        {
+            await GitSnapshotTestArea.WriteAsync(repository, path, "# edited\n");
+            var after = await area.SnapshotAsync(repository);
+            Assert.Equal("W", GitSnapshotTestArea.Changed(before, after));
+            before = after;
+        }
+    }
+
     // Where the file system takes .GIT for .git, Git takes x for a repository and lists nothing,
     // whatever core.ignoreCase says. The engine does not know the file system, so .GIT is refused
     // everywhere. A failed observation is a refusal; it must not pass for an absent .git.
@@ -276,6 +360,22 @@ public sealed class GitSnapshotReplacedTrackedPathTests
         await area.CommitAllAsync(repository, "x");
 
         return repository;
+    }
+
+    // A repository in place of x whose .git directory lies outside the observed repository.
+    private static async Task<(string DotGit, string Target)> MoveDotGitOutsideAsync(
+        GitSnapshotTestArea area,
+        string repository
+    )
+    {
+        var inner = Path.Combine(repository, "x");
+        var dotGit = Path.Combine(inner, ".git");
+        var target = Path.Combine(area.Root, "git-directory");
+        File.Delete(inner);
+        await CreateInnerAsync(area, inner, withCommit: true);
+        Directory.Move(dotGit, target);
+
+        return (dotGit, target);
     }
 
     private static async Task CreateInnerAsync(

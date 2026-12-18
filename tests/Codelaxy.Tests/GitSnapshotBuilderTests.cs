@@ -3568,7 +3568,8 @@ public class GitSnapshotBuilderTests
 
             Assert.True(
                 File.Exists(markerPath),
-                "The repository-configured fsmonitor hook was not exercised by the test setup."
+                "The repository-configured fsmonitor hook was not exercised by the test setup: "
+                    + proofResult.StandardError
             );
 
             File.Delete(markerPath);
