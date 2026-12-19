@@ -86,9 +86,11 @@ Tracked path '<path>' lies behind the junction or mount point '<directory>'; the
 
 - This applies to a path with the `skip-worktree` flag and to a junction whose target does not
   exist.
-- Any other reparse point on the path is refused too, except a symbolic link. The diagnostic names
-  its tag, for example `the reparse point '<directory>' (tag 0x8000001B)`, or says
-  `whose kind could not be read`.
+- A reparse point of any other kind on the path is refused too, except a symbolic link, if Windows
+  shows its tag to Codelaxy. The diagnostic names the tag, for example
+  `the reparse point '<directory>' (tag 0x8000001B)`, or says `whose kind could not be read`. This
+  rule is tested with a tag supplied to the code, not with a real reparse point of that kind. See
+  the OneDrive limitation below.
 - A symbolic link on the path is not followed, as Git does not follow it. The tracked file behind
   it is treated as missing, and an edit of the file behind the link changes no fingerprint.
 - Untracked files behind a junction are listed by Git one by one. They count in W, and an edit of
@@ -99,7 +101,11 @@ Tracked path '<path>' lies behind the junction or mount point '<directory>'; the
 
 ### Known limitation: OneDrive
 
-In a local probe on Windows (2026-12-09), Codelaxy saw a cloud folder of OneDrive inside a
-repository as an ordinary directory, and a Snapshot was produced. A process to which Windows shows
-the reparse tag of such a folder would refuse a tracked path behind the folder. The mechanism is
-not verified, no test covers it, and the tag is not exempted.
+In a local probe on Windows (2026-12-09), a regular repository inside a OneDrive folder gave a
+Snapshot, and an edit of a file changed W. The OneDrive root itself is a reparse point, but it lies
+above the root of the repository, so Codelaxy does not walk through it. A file that was available
+only online was seen as an ordinary file, and the observation downloaded it.
+
+A OneDrive folder with a cloud tag inside the repository was not probed. By reading of the code, a
+tracked path behind such a folder is refused with the tag named, if Windows shows the tag to
+Codelaxy, and the tag is not exempted. No test covers this, and the mechanism is not verified.
