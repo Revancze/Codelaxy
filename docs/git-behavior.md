@@ -4,7 +4,7 @@ How Codelaxy treats repository states where its answer can differ from what `git
 where it gives no Snapshot.
 
 This page is not complete. It covers ignore rules, submodules, nested repositories and worktrees,
-and entries named `.git`. The behavior is tested on Windows and Linux.
+entries named `.git`, and junctions on Windows. The behavior is tested on Windows and Linux.
 
 A Snapshot has four fingerprints. W is the fingerprint of the working tree.
 
@@ -74,3 +74,32 @@ Unable to observe working-tree path '<path>/.git': Case-only path mismatch while
 - An untracked directory with a broken `.git` file. Its files are observed like any other files.
 - A nested repository in which the outer repository tracks a file. Git then lists the other files
   one by one, and each of them counts in W, unless a `.gitignore` ignores it.
+
+## Junctions and other reparse points (Windows)
+
+Git follows a junction or mount point as if it were a directory. Codelaxy cannot observe exactly
+what lies behind it, so it refuses a tracked path that passes through one:
+
+```text
+Tracked path '<path>' lies behind the junction or mount point '<directory>'; the content behind it cannot be observed exactly, so no Snapshot was produced.
+```
+
+- This applies to a path with the `skip-worktree` flag and to a junction whose target does not
+  exist.
+- Any other reparse point on the path is refused too, except a symbolic link. The diagnostic names
+  its tag, for example `the reparse point '<directory>' (tag 0x8000001B)`, or says
+  `whose kind could not be read`.
+- A symbolic link on the path is not followed, as Git does not follow it. The tracked file behind
+  it is treated as missing, and an edit of the file behind the link changes no fingerprint.
+- Untracked files behind a junction are listed by Git one by one. They count in W, and an edit of
+  one of them changes W.
+- A refusal changes neither the repository, the junction nor its target.
+- A `.git` that is a symbolic link (Linux) or a junction (Windows) in the place of a tracked path
+  is refused like any other entry named `.git`, as described above.
+
+### Known limitation: OneDrive
+
+In a local probe on Windows (2026-12-09), Codelaxy saw a cloud folder of OneDrive inside a
+repository as an ordinary directory, and a Snapshot was produced. A process to which Windows shows
+the reparse tag of such a folder would refuse a tracked path behind the folder. The mechanism is
+not verified, no test covers it, and the tag is not exempted.
