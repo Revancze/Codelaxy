@@ -31,14 +31,9 @@ public class GitSnapshotInvalidUtf8Tests
     private const string ReplacementCharacterName = "$(printf '\\357\\277\\275')";
     private const string ExpectedDiagnostic = "not valid UTF-8";
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_RejectsUntrackedPathWithInvalidUtf8OnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -61,14 +56,9 @@ public class GitSnapshotInvalidUtf8Tests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_DoesNotMergeInvalidUtf8NameWithReplacementCharacterNameOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -102,14 +92,9 @@ public class GitSnapshotInvalidUtf8Tests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_DoesNotMergeSymlinkTargetsWithDifferentInvalidUtf8OnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -194,14 +179,9 @@ public class GitSnapshotInvalidUtf8Tests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_RejectsUntrackedNameStartingWithUtf16ByteOrderMarkOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -240,14 +220,9 @@ public class GitSnapshotInvalidUtf8Tests
         }
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void DeleteDirectoryNatively_DoesNotFollowWindowsJunction()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var sandbox = Path.Combine(Path.GetTempPath(), $"Codelaxy G2 Junction {Guid.NewGuid():N}");
         var repository = Path.Combine(sandbox, "repository");
         var outside = Path.Combine(sandbox, "outside");
@@ -301,14 +276,9 @@ public class GitSnapshotInvalidUtf8Tests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public void LinuxNativeCleanup_DoesNotFollowDirectorySymlink()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var sandbox = Path.Combine(Path.GetTempPath(), $"codelaxy-cleanup-{Guid.NewGuid():N}");
 
         var root = Path.Combine(sandbox, "root");
@@ -351,14 +321,9 @@ public class GitSnapshotInvalidUtf8Tests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public void LinuxNativeCleanup_MissingRootIsNoOp()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var sandbox = Path.Combine(Path.GetTempPath(), $"codelaxy-missing-root-{Guid.NewGuid():N}");
 
         Directory.CreateDirectory(sandbox);
@@ -379,14 +344,9 @@ public class GitSnapshotInvalidUtf8Tests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public void LinuxNativeCleanup_RemovesInvalidUtf8Directory()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var root = Path.Combine(Path.GetTempPath(), $"codelaxy-native-cleanup-{Guid.NewGuid():N}");
 
         Directory.CreateDirectory(root);
@@ -427,14 +387,9 @@ public class GitSnapshotInvalidUtf8Tests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public void LinuxNativeCleanup_PropagatesRemoveFailure()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var root = Path.Combine(Path.GetTempPath(), $"codelaxy-remove-failure-{Guid.NewGuid():N}");
 
         Directory.CreateDirectory(root);

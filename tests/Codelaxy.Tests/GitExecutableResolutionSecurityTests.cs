@@ -27,14 +27,9 @@ public class GitExecutableResolutionSecurityTests
         AssertTrustedGit(resolved, fakeGit);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void ResolveDefaultGitExecutable_IgnoresWorktreePathEntryReachedThroughJunctionOnWindows()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -89,16 +84,11 @@ public class GitExecutableResolutionSecurityTests
         }
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(@"\\?\")]
     [InlineData(@"\\.\")]
     public void ResolveDefaultGitExecutable_RejectsDevicePrefixedWorktreeGitOnWindows(string prefix)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -116,14 +106,9 @@ public class GitExecutableResolutionSecurityTests
         AssertTrustedGit(resolved, fakeGit);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void ResolveDefaultGitExecutable_RejectsWorktreeGitWhenStartDirectoryHasDevicePrefixOnWindows()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -168,18 +153,13 @@ public class GitExecutableResolutionSecurityTests
         AssertTrustedGit(resolved, fakeGit);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void ResolveDefaultGitExecutable_RejectsWorktreeGitReachedThroughUncOnWindows(
         bool extended
     )
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -197,18 +177,13 @@ public class GitExecutableResolutionSecurityTests
         AssertTrustedGit(resolved, fakeGit);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void ResolveDefaultGitExecutable_AllowsExternalGitReachedThroughUncOnWindows(
         bool extended
     )
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -300,7 +275,7 @@ public class GitExecutableResolutionSecurityTests
         Assert.False(File.Exists(fakeGit + ".ran"), "The repository-controlled Git was executed.");
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
@@ -308,11 +283,6 @@ public class GitExecutableResolutionSecurityTests
         int aliasForm
     )
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -409,18 +379,13 @@ public class GitExecutableResolutionSecurityTests
         }
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void ResolveDefaultGitExecutable_FailsClosedWhenLinkedMetadataIsLockedOnWindows(
         bool lockCommondir
     )
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var mainWorktree = sandbox.CreateRepository("main");
@@ -522,14 +487,9 @@ public class GitExecutableResolutionSecurityTests
         Assert.False(File.Exists(fakeGit + ".ran"), "The repository-controlled Git was executed.");
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task ResolveDefaultGitExecutable_DoesNotBlockOnDotGitFifoOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -590,16 +550,11 @@ public class GitExecutableResolutionSecurityTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public void ResolveDefaultGitExecutable_PreservesTrailingSpaceInGitdirOnLinux()
     {
         // Win32 path normalization drops trailing spaces itself, so only Unix
         // can tell Git's CR/LF-only stripping apart from a general trim.
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var mainWorktree = sandbox.CreateRepository("main");
@@ -659,14 +614,9 @@ public class GitExecutableResolutionSecurityTests
         );
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void ObserveDotGit_DoesNotTrustReparsePointOnWindows()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -730,16 +680,11 @@ public class GitExecutableResolutionSecurityTests
         Assert.Contains(Path.GetFullPath(gitDirectory), roots, PathComparer);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void ProtectedAncestorMatcher_RecognizesLocalAndUncAliasesOnWindows(bool extended)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -762,16 +707,11 @@ public class GitExecutableResolutionSecurityTests
         );
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void ProtectedAncestorMatcher_DistinguishesExternalUncGitOnWindows(bool extended)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -788,14 +728,9 @@ public class GitExecutableResolutionSecurityTests
         );
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void ProtectedAncestorMatcher_ReturnsIndeterminateForMissingObjectsOnWindows()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -818,14 +753,9 @@ public class GitExecutableResolutionSecurityTests
         );
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void ProtectedAncestorMatcher_DoesNotTrustUnresolvedDirectorySymlink()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");

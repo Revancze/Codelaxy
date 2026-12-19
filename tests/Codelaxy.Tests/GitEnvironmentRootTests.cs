@@ -14,14 +14,9 @@ public class GitEnvironmentRootTests
 {
     // Binding compares file identity, not path text: an alias of the environment's
     // own Git is still that Git.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_AllowsEnvironmentGitThroughLocalShareAlias()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -42,14 +37,9 @@ public class GitEnvironmentRootTests
 
     // Security: a hard link of the environment's Git in another directory is the same
     // file but would load another runtime, so the directory identity must match too.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_KeepsHardLinkedEnvironmentGitElsewhereIndeterminate()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -77,14 +67,9 @@ public class GitEnvironmentRootTests
     }
 
     // Security: a valid but wrong environment proves nothing and says so.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_ReportsUnprovenMetadataUnderWrongEnvironment()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -104,14 +89,9 @@ public class GitEnvironmentRootTests
 
     // Compatibility (Git for Windows): native metadata never consults the mount table,
     // so a configured environment changes nothing there.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_KeepsNativeMetadataIndependentOfEnvironment()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -140,15 +120,10 @@ public class GitEnvironmentRootTests
 
     // Security: supplying an environment only adds what it proves. Every root found
     // without it is still found with it, and a complete discovery stays complete.
-    [Theory]
+    [WindowsOnlyTheory]
     [MemberData(nameof(Scenarios))]
     public void Discover_EnvironmentNeverDropsRootsFoundWithoutIt(string scenario)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var (directory, mounts) = CreateScenario(fixture, scenario);
@@ -167,15 +142,10 @@ public class GitEnvironmentRootTests
 
     // Security: the same property at the decision. A Git denied without the
     // environment stays denied with it, wherever in those roots it was planted.
-    [Theory]
+    [WindowsOnlyTheory]
     [MemberData(nameof(Scenarios))]
     public void VerifyDetailed_EnvironmentNeverLiftsDenyFoundWithoutIt(string scenario)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var (directory, mounts) = CreateScenario(fixture, scenario);
@@ -203,14 +173,9 @@ public class GitEnvironmentRootTests
 
     // Security: configuration pointing into the observed repository is not explicit
     // configuration any more; the repository could rewrite the mount table.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_RejectsEnvironmentInsideObservedRepository()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -239,14 +204,9 @@ public class GitEnvironmentRootTests
 
     // Security: the same when the environment sits in a main worktree that only the
     // metadata it interprets leads to.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_RejectsEnvironmentInsideTranslatedChain()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var (worktree, main) = CreateCygdriveLinkedWorktree(fixture);
@@ -268,14 +228,9 @@ public class GitEnvironmentRootTests
 
     // Security: when the configured root can no longer be placed relative to the
     // repository (it became a junction after it was loaded), nothing is allowed.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_RejectsEnvironmentWhoseLocationCannotBeVerified()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var repository = Path.Combine(fixture.Root, "plain", "repo");
@@ -319,14 +274,9 @@ public class GitEnvironmentRootTests
     }
 
     // Security: Deny keeps precedence; the planted environment's own Git is denied.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_DeniesGitOfEnvironmentInsideTranslatedChain()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var (worktree, main) = CreateCygdriveLinkedWorktree(fixture);
@@ -428,7 +378,7 @@ public class GitEnvironmentRootTests
     // reached through a junctioned parent as a regular file, so every directory on the
     // way to etc\fstab and usr\bin\msys-2.0.dll is checked, and etc\fstab.d must be
     // missing or a readable, plain, empty directory.
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(
         "etc-junction",
         @"etc\fstab' is missing, not a regular file, or reached through a link"
@@ -452,13 +402,9 @@ public class GitEnvironmentRootTests
     [InlineData("fstab-d-file", @"etc\fstab.d' is not a plain directory")]
     [InlineData("fstab-d-junction", @"etc\fstab.d' is not a plain directory")]
     [InlineData("fstab-d-unreadable", "the environment cannot be read")]
+    [SupportedOSPlatform("windows")]
     public void TryLoad_RejectsLinkedOrIrregularLayout(string kind, string expected)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var root = fixture.EnvironmentRoot;
@@ -526,14 +472,9 @@ public class GitEnvironmentRootTests
     }
 
     // Compatibility: an existing, plain and empty etc\fstab.d is accepted.
-    [Fact]
+    [WindowsOnlyFact]
     public void TryLoad_AcceptsEmptyPlainFstabDirectory()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         Directory.CreateDirectory(Path.Combine(fixture.EnvironmentRoot, "etc", "fstab.d"));
@@ -611,14 +552,9 @@ public class GitEnvironmentRootTests
 
     // The PATH resolver uses the configured environment: started inside an MSYS2
     // linked worktree it skips a Git planted there and selects the environment's Git.
-    [Fact]
+    [WindowsOnlyFact]
     public void Constructor_ResolvesEnvironmentGitFromPosixLinkedWorktree()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -644,14 +580,9 @@ public class GitEnvironmentRootTests
 
     // Without the environment the same resolver explains what is missing instead of
     // reporting that no Git exists.
-    [Fact]
+    [WindowsOnlyFact]
     public async Task RunAsync_ExplainsMissingEnvironmentForPosixLinkedWorktree()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -685,14 +616,9 @@ public class GitEnvironmentRootTests
     // The launch guard checks the command's repository with the same environment as
     // the resolver: a runner started outside any repository may operate on an MSYS2
     // linked worktree only when the environment is configured.
-    [Fact]
+    [WindowsOnlyFact]
     public async Task RunAsync_GuardUsesConfiguredEnvironmentForTargetRepository()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -732,14 +658,9 @@ public class GitEnvironmentRootTests
 
     // Security: with POSIX metadata the guard refuses a Git that does not belong to the
     // configured environment, and names the one that would.
-    [Fact]
+    [WindowsOnlyFact]
     public async Task RunAsync_RefusesGitOutsideConfiguredEnvironment()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -767,14 +688,9 @@ public class GitEnvironmentRootTests
     }
 
     // Security: the refusal for a planted environment names the configuration.
-    [Fact]
+    [WindowsOnlyFact]
     public async Task RunAsync_ExplainsEnvironmentInsideObservedRepository()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");

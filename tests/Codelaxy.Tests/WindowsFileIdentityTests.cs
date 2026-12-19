@@ -4,16 +4,11 @@ namespace Codelaxy.Tests;
 
 public class WindowsFileIdentityTests
 {
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void TryRead_RecognizesWindowsAliases(bool directory)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var root = Path.Combine(Path.GetTempPath(), $"Codelaxy Identity {Guid.NewGuid():N}");
 
         try

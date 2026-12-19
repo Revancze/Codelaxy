@@ -286,42 +286,27 @@ public class GitRepositoryDiscoveryTests
         }
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void RemoveGitLineTerminator_RemovesCrLfOnWindows()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         Assert.Equal(
             "C:/repository",
             GitRepositoryDiscovery.RemoveGitLineTerminator("C:/repository\r\n")
         );
     }
 
-    [Fact]
+    [NonWindowsFact]
     public void RemoveGitLineTerminator_PreservesCarriageReturnInUnixPath()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         Assert.Equal(
             "/tmp/repository\r",
             GitRepositoryDiscovery.RemoveGitLineTerminator("/tmp/repository\r\n")
         );
     }
 
-    [Fact]
+    [NonWindowsFact]
     public async Task TryDiscoverAsync_PreservesTrailingSpaceInRepositoryRootOnUnix()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var parentPath = CreateTemporaryDirectory();
         var repositoryPath = Path.Combine(parentPath, "repository ");

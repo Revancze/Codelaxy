@@ -7,11 +7,6 @@ public sealed class GitSnapshotManyPathsTests
     [WindowsOnlyFact]
     public async Task BuildAsync_HandlesTrackedPathsExceedingWindowsCommandLineLimit()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = Path.Combine(
             Path.GetTempPath(),
@@ -68,11 +63,6 @@ public sealed class GitSnapshotManyPathsTests
     [WindowsOnlyFact]
     public async Task BuildAsync_HandlesUntrackedPathsExceedingWindowsCommandLineLimit()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = Path.Combine(
             Path.GetTempPath(),

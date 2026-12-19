@@ -11,14 +11,9 @@ public class PosixGitMetadataTranslationTests
     internal const string DefaultFstab = "none / cygdrive binary,posix=0,noacl,user 0 0\n";
 
     // Compatibility: the exact metadata shape MSYS2 Git 2.55.0 wrote in experiment E1.
-    [Fact]
+    [WindowsOnlyFact]
     public void Discover_ResolvesMsysTmpMetadataWithConfiguredEnvironment()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -37,14 +32,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Compatibility: drive paths written through the cygdrive prefix ("/c/...").
-    [Fact]
+    [WindowsOnlyFact]
     public void Discover_ResolvesCygdriveMetadataWithConfiguredEnvironment()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -68,14 +58,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Security: without a configured environment POSIX metadata stays unresolved.
-    [Fact]
+    [WindowsOnlyFact]
     public void Discover_TreatsPosixMetadataWithoutEnvironmentAsIndeterminate()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -88,14 +73,9 @@ public class PosixGitMetadataTranslationTests
 
     // Security: a Git planted in the main worktree that is only reachable through
     // translated metadata is denied, not merely left indeterminate.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_DeniesGitInsideMainWorktreeResolvedFromPosixMetadata()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -117,14 +97,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Compatibility: the environment's own Git is allowed once the metadata is proven.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_AllowsEnvironmentGitWithConfiguredEnvironment()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -146,14 +121,9 @@ public class PosixGitMetadataTranslationTests
 
     // Security: a proven POSIX chain describes how the environment's Git reads the
     // metadata. A Git outside that environment may read it differently.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_KeepsExternalGitIndeterminateWithProvenPosixMetadata()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -178,14 +148,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Security: unconfigured POSIX metadata never yields Allow for an external Git.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_KeepsExternalGitIndeterminateWithoutEnvironment()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -204,14 +169,9 @@ public class PosixGitMetadataTranslationTests
 
     // Security: a valid but wrong environment root maps the metadata to a place
     // where nothing proves it; the result must stay indeterminate.
-    [Fact]
+    [WindowsOnlyFact]
     public void Discover_RejectsMetadataUnderWrongEnvironmentRoot()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -229,14 +189,9 @@ public class PosixGitMetadataTranslationTests
 
     // Security: under the wrong root the translated path exists, but its back-link
     // names a different worktree. Existence alone must not be accepted.
-    [Fact]
+    [WindowsOnlyFact]
     public void Discover_RejectsExistingDecoyUnderWrongEnvironmentRoot()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -256,14 +211,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Security: the back-link must identify this worktree's .git file by identity.
-    [Fact]
+    [WindowsOnlyFact]
     public void Discover_RejectsBackLinkNamingAnotherDotGitFile()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -284,18 +234,13 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Security: a missing or malformed back-link is not proof.
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData("missing")]
     [InlineData("empty")]
     [InlineData("directory")]
     [InlineData("invalid")]
     public void Discover_RejectsUnusableBackLink(string kind)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -327,14 +272,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Security: a back-link that cannot be read now is not proof.
-    [Fact]
+    [WindowsOnlyFact]
     public void Discover_RejectsLockedBackLink()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -357,14 +297,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Security: commondir must name the directory that holds worktrees\<id>.
-    [Fact]
+    [WindowsOnlyFact]
     public void Discover_RejectsCommondirNotBoundToWorktreesLayout()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -385,14 +320,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Security: a translated gitdir outside <common>\worktrees\<id> is not accepted.
-    [Fact]
+    [WindowsOnlyFact]
     public void Discover_RejectsTranslatedGitDirectoryOutsideWorktreesLayout()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var storage = Path.Combine(fixture.EnvironmentRoot, "tmp", "storage", "linked3");
@@ -422,14 +352,9 @@ public class PosixGitMetadataTranslationTests
     // Security (adversarial metadata): a self-consistent decoy chain cannot be told
     // apart from genuine metadata, but it can never unprotect the worktree the
     // command runs in.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_DeniesGitInsideWorktreeDespiteConsistentDecoyMetadata()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var decoyMain = fixture.CreateMainRepository("decoy");
@@ -449,14 +374,9 @@ public class PosixGitMetadataTranslationTests
 
     // Security (adversarial metadata): whatever a consistent chain names becomes
     // protected; it cannot be used to whitelist a Git inside that chain.
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_DeniesGitInsideConsistentDecoyChain()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var decoyMain = fixture.CreateMainRepository("decoy");
@@ -477,14 +397,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Security: proven Deny wins over incomplete discovery (no environment configured).
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_DeniesGitInsideWorktreeWhenPosixDiscoveryIsIncomplete()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var main = fixture.CreateMainRepository("repo");
@@ -503,14 +418,9 @@ public class PosixGitMetadataTranslationTests
 
     // Compatibility (O2): "/tmp" mounted as usertemp maps to the current user's TEMP
     // and is accepted when the back-link proves it.
-    [Fact]
+    [WindowsOnlyFact]
     public void Discover_ResolvesUserTempMountWithProvenBackLink()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture(
             DefaultFstab + "none /tmp usertemp binary,posix=0,noacl 0 0\n"
         );
@@ -535,14 +445,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Security (O2): with usertemp, "/tmp/<x>" does not mean <root>\tmp\<x>.
-    [Fact]
+    [WindowsOnlyFact]
     public void Discover_RejectsRootTmpPathWhenTmpIsUserTemp()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture(
             DefaultFstab + "none /tmp usertemp binary,posix=0,noacl 0 0\n"
         );
@@ -560,7 +465,7 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Security: an environment that cannot be interpreted completely is not usable.
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData("no-fstab")]
     [InlineData("fstab-d")]
     [InlineData("unknown-option")]
@@ -569,11 +474,6 @@ public class PosixGitMetadataTranslationTests
     [InlineData("missing-root")]
     public void TryLoad_RejectsUnusableEnvironment(string kind)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var root = fixture.EnvironmentRoot;
@@ -608,14 +508,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Security: an environment root reached through a reparse point is not usable.
-    [Fact]
+    [WindowsOnlyFact]
     public void TryLoad_RejectsEnvironmentRootBehindSymlink()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MsysFixture();
 
         var alias = Path.Combine(fixture.Root, "alias");
@@ -626,14 +521,9 @@ public class PosixGitMetadataTranslationTests
     }
 
     // Compatibility (Linux): POSIX gitdir values are native and need no environment.
-    [Fact]
+    [LinuxOnlyFact]
     public void Discover_TreatsPosixGitdirAsNativeOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var root = Path.Combine(Path.GetTempPath(), $"Codelaxy Posix {Guid.NewGuid():N}");
 
         try

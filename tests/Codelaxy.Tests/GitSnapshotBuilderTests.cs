@@ -8,14 +8,10 @@ public class GitSnapshotBuilderTests
 {
     private static readonly TimeSpan GitCommandTimeout = TimeSpan.FromSeconds(30);
 
-    [Fact]
+    [LinuxOnlyFact]
+    [SupportedOSPlatform("linux")]
     public async Task BuildAsync_ChangesWorkingTreeIdentityWhenUntrackedExecutableBitChangesOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -728,14 +724,10 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
+    [SupportedOSPlatform("linux")]
     public async Task BuildAsync_ObservesExecutableBitChangeOnAssumeUnchangedTrackedFileOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -1653,14 +1645,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_ChangesWorkingTreeFingerprintWhenUntrackedRegularFileBecomesSymlinkWithSameBlobIdentityOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -1722,14 +1709,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_ChangesWorkingTreeFingerprintWhenTrackedSymlinkTargetChangesToSameContentOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -1801,14 +1783,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_SupportsDanglingTrackedSymlinkOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -1863,14 +1840,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_ChangesWorkingTreeFingerprintWhenUntrackedSymlinkTargetChangesToSameContentOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -1933,14 +1905,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_SupportsDanglingUntrackedSymlinkOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -1983,14 +1950,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_SupportsTrackedSymlinkToDirectoryOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -2049,14 +2011,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_SupportsUntrackedSymlinkToDirectoryOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -2100,14 +2057,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_DoesNotDependOnExternalTargetContentForTrackedSymlinkOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
         var externalDirectory = CreateTemporaryDirectory();
@@ -2168,14 +2120,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_DoesNotDependOnExternalTargetContentForUntrackedSymlinkOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
         var externalDirectory = CreateTemporaryDirectory();
@@ -2241,14 +2188,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public async Task BuildAsync_SupportsNativeTrackedFileSymlinkOnWindows()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -2309,14 +2251,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public async Task BuildAsync_RejectsUnpairedUtf16SurrogateInUntrackedSymlinkOnWindows()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -2450,14 +2387,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_ChangesWorkingTreeFingerprintWhenTrackedSymlinkBecomesRegularFileWithSameBlobIdentityOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -2565,14 +2497,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_UsesSameWorkingTreeFingerprintForMaterializedAndNativeTrackedSymlinkOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -2754,14 +2681,10 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
+    [SupportedOSPlatform("linux")]
     public async Task BuildAsync_ChangesWorkingTreeIdentityWhenExecutableBitChangesOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -2889,14 +2812,10 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
+    [SupportedOSPlatform("linux")]
     public async Task BuildAsync_ChangesWorkingTreeIdentityWhenStagedExecutableBitMatchesWorkingTreeOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -2984,14 +2903,10 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
+    [SupportedOSPlatform("linux")]
     public async Task BuildAsync_FileModeConfigurationDoesNotChangeExecutableWorkingTreeIdentityOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -3075,14 +2990,10 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
+    [SupportedOSPlatform("linux")]
     public async Task BuildAsync_ChangesWorkingTreeIdentityWhenExecutableBitChangesWithFileModeDisabledOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -3179,14 +3090,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public async Task BuildAsync_RejectsUnpairedUtf16SurrogateInTrackedSymlinkOnWindows()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -3499,14 +3405,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_DoesNotExecuteRepositoryConfiguredFsmonitorHookOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
@@ -3591,14 +3492,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public async Task BuildAsync_DoesNotLoseCaseOnlyRenamedTrackedFileOnWindows()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var runner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
 
