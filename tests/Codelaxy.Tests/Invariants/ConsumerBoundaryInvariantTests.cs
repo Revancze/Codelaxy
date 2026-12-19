@@ -18,9 +18,10 @@ namespace Codelaxy.Tests.Invariants;
 // test output; the Cli apphost, deps.json and runtimeconfig.json are, as for the test proxies.
 //
 // A consumer may use from Codelaxy.Git only the snapshot entry point listed in AllowedGitMembers
-// (a closed list by full signature: any other type or member, including a public type or an overload
-// added later, is a violation). It may not start processes, reach code by reflection through the listed
-// APIs (of Activator only the parameterless CreateInstance<T>() that `new T()` compiles to is allowed),
+// (a closed list by full signature including the return type: any other type or member, including a
+// public type, an overload added later or a member whose return type changed, is a violation).
+// It may not start processes, reach code by reflection through the listed APIs (of Activator only
+// the parameterless CreateInstance<T>() that `new T()` compiles to is allowed),
 // call native code through P/Invoke, NativeLibrary or Marshal.GetDelegateForFunctionPointer, or name a
 // .git directory in a string literal. The assemblies a consumer may reference are a closed list as well
 // (Codelaxy.Contracts, Codelaxy.Core, Codelaxy.Git and System.*), so a library that reads repositories on
@@ -53,24 +54,24 @@ public sealed class ConsumerBoundaryInvariantTests
         [GitAssembly] = false,
     };
 
-    // Closed allow-list per member, by full signature: name, ``N for N generic parameters, and the
-    // parameter types (see SignatureKey).
+    // Closed allow-list per member, by full signature: name, ``N for N generic parameters, the parameter
+    // types and the return type (see SignatureKey).
     private static readonly Dictionary<string, string[]> AllowedGitMembers = new(
         StringComparer.Ordinal
     )
     {
         ["Codelaxy.Git.GitSnapshotBuilder"] =
         [
-            ".ctor(Codelaxy.Git.GitProcessRunner)",
-            "BuildAsync(System.String,System.Threading.CancellationToken)",
+            ".ctor(Codelaxy.Git.GitProcessRunner):System.Void",
+            "BuildAsync(System.String,System.Threading.CancellationToken):System.Threading.Tasks.Task`1<Codelaxy.Git.GitSnapshotBuildResult>",
         ],
         ["Codelaxy.Git.GitSnapshotBuildResult"] =
         [
-            "get_Snapshot()",
-            "get_Diagnostic()",
-            "get_Succeeded()",
+            "get_Snapshot():Codelaxy.Contracts.Snapshot",
+            "get_Diagnostic():System.String",
+            "get_Succeeded():System.Boolean",
         ],
-        ["Codelaxy.Git.GitProcessRunner"] = [".ctor()"],
+        ["Codelaxy.Git.GitProcessRunner"] = [".ctor():System.Void"],
     };
 
     // Closed list of assemblies a consumer may reference, besides those whose name starts with "System.".
@@ -109,7 +110,7 @@ public sealed class ConsumerBoundaryInvariantTests
         StringComparer.Ordinal
     )
     {
-        ["System.Activator"] = ["CreateInstance``1()"],
+        ["System.Activator"] = ["CreateInstance``1():!!0"],
     };
 
     private static readonly Regex GitDirectoryLiteral = new(
@@ -316,9 +317,9 @@ public sealed class ConsumerBoundaryInvariantTests
         return (assemblyName, ns.Length == 0 ? name : ns + "." + name);
     }
 
-    // Name``N(T1,T2,...) for a method with N generic parameters (``N left out for 0); a field is its name.
-    // Parameter types are full names (nested types with +, generic arguments in <>), so an overload or a
-    // constructor added later under an allowed name has another key.
+    // Name``N(T1,T2,...):R for a method with N generic parameters (``N left out for 0) and return type R;
+    // a field is its name. Types are full names (nested types with +, generic arguments in <>), so an
+    // overload, a constructor added later or a changed return type under an allowed name has another key.
     private static string SignatureKey(MetadataReader metadata, string name, BlobHandle signature)
     {
         if (metadata.GetBlobReader(signature).ReadSignatureHeader().Kind != SignatureKind.Method)
@@ -337,7 +338,12 @@ public sealed class ConsumerBoundaryInvariantTests
                 ? ""
                 : "``" + decoded.GenericParameterCount.ToString(CultureInfo.InvariantCulture);
 
-        return name + generic + "(" + string.Join(",", decoded.ParameterTypes) + ")";
+        return name
+            + generic
+            + "("
+            + string.Join(",", decoded.ParameterTypes)
+            + "):"
+            + decoded.ReturnType;
     }
 
     private sealed class SignatureTypeNames : ISignatureTypeProvider<string, object?>
