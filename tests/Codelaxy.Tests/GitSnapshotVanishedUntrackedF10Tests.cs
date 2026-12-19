@@ -61,7 +61,10 @@ public sealed partial class GitSnapshotVanishedUntrackedF10Tests
 
             // Prove the trigger fired on the intended Git call with the real output.
             var hitPath = Path.Combine(proxyDirectory, "f10-hit.bin");
-            Assert.True(File.Exists(hitPath), "The proxy did not intercept the enumeration.");
+            Assert.True(
+                File.Exists(hitPath),
+                "The proxy did not intercept the enumeration. " + observed?.Diagnostic
+            );
             Assert.Equal(
                 victimName + "\0",
                 Encoding.UTF8.GetString(await File.ReadAllBytesAsync(hitPath))
@@ -219,7 +222,10 @@ public sealed partial class GitSnapshotVanishedUntrackedF10Tests
 
             // Prove the trigger fired on the index listing that named the victim.
             var hitPath = Path.Combine(proxyDirectory, "f10-hit.bin");
-            Assert.True(File.Exists(hitPath), "The proxy did not intercept the index listing.");
+            Assert.True(
+                File.Exists(hitPath),
+                "The proxy did not intercept the index listing. " + observed?.Diagnostic
+            );
             Assert.Contains(
                 "\t" + victimName + "\0",
                 Encoding.UTF8.GetString(await File.ReadAllBytesAsync(hitPath)),
@@ -302,7 +308,10 @@ public sealed partial class GitSnapshotVanishedUntrackedF10Tests
             // Prove the trigger fired on the hash request: a regular victim is among
             // the requested paths, a symbolic link is not (only keep.txt is hashed).
             var hitPath = Path.Combine(proxyDirectory, "f10-hit.bin");
-            Assert.True(File.Exists(hitPath), "The proxy did not intercept hash-object.");
+            Assert.True(
+                File.Exists(hitPath),
+                "The proxy did not intercept hash-object. " + observed?.Diagnostic
+            );
             var requestedPaths = Encoding.UTF8.GetString(await File.ReadAllBytesAsync(hitPath));
             Assert.Contains("\"keep.txt\"\n", requestedPaths, StringComparison.Ordinal);
             Assert.Equal(
@@ -443,7 +452,10 @@ public sealed partial class GitSnapshotVanishedUntrackedF10Tests
             // Positive control: the proxy acted on Git's clean listing of the victim, and
             // the entry can no longer be reached.
             var hitPath = Path.Combine(proxyDirectory, "f10-hit.bin");
-            Assert.True(File.Exists(hitPath), "The proxy did not intercept the enumeration.");
+            Assert.True(
+                File.Exists(hitPath),
+                "The proxy did not intercept the enumeration. " + observed?.Diagnostic
+            );
             Assert.Equal(
                 victimName + "\0",
                 Encoding.UTF8.GetString(await File.ReadAllBytesAsync(hitPath))
@@ -700,7 +712,7 @@ public sealed partial class GitSnapshotVanishedUntrackedF10Tests
 
         foreach (var source in Directory.EnumerateFiles(outputDirectory, "Codelaxy.F10GitProxy*"))
         {
-            File.Copy(source, Path.Combine(proxyDirectory, Path.GetFileName(source)));
+            TestExecutable.Copy(source, Path.Combine(proxyDirectory, Path.GetFileName(source)));
         }
 
         var executable = Path.Combine(

@@ -9,6 +9,8 @@ public sealed class GitSnapshotBuilder
 {
     private const int SnapshotSchemaVersion = 1;
 
+    private const string SparseIndexAdviceOff = "advice.sparseIndexExpanded=false";
+
     private static readonly TimeSpan GitCommandTimeout = TimeSpan.FromMinutes(2);
 
     // Throws on unpaired surrogates instead of encoding them as U+FFFD, so two
@@ -312,6 +314,26 @@ public sealed class GitSnapshotBuilder
 
             if (observation.Kind == WorkingTreeEntryKind.Directory)
             {
+                // P1.2-D-002: when this directory is a repository or worktree, Git does not
+                // list it or its files as untracked, so its content would be left out. Any
+                // entry named .git is refused, whether Git takes it for a repository or not. A
+                // file system may take .GIT for .git whatever core.ignoreCase says, so a name
+                // that differs only in case is refused too.
+                var dotGitResult = new WorkingTreeEntryObserver(
+                    fileSystemTopLevel,
+                    gitIgnoresCase: true
+                ).Observe(trackedPath + "/.git");
+
+                if (!dotGitResult.Succeeded)
+                {
+                    return Failure(dotGitResult.Diagnostic);
+                }
+
+                if (dotGitResult.Observation!.Kind != WorkingTreeEntryKind.Missing)
+                {
+                    return Failure(ReplacedTrackedPathDiagnostic(trackedPath));
+                }
+
                 trackedStates[trackedPath] = "type-conflict";
                 trackedKinds[trackedPath] = "directory";
 
@@ -520,10 +542,21 @@ public sealed class GitSnapshotBuilder
             trackedParts.ToArray()
         );
 
+        // Decision of the maintainer of 2026-12-07: Git's advice that it expanded a sparse
+        // index is not a failure of the listing, and the observer's configuration decides
+        // whether it is printed. It is turned off for this call only; the rule below
+        // (P1.2-CR-003) stays as it is.
         var untrackedResult = await RunRepositoryReadOnlyAsync(
             startDirectory,
             repository.TopLevel,
-            ["ls-files", "--others", "--exclude-per-directory=.gitignore", "-z"],
+            [
+                "-c",
+                SparseIndexAdviceOff,
+                "ls-files",
+                "--others",
+                "--exclude-per-directory=.gitignore",
+                "-z",
+            ],
             cancellationToken
         );
 
@@ -556,6 +589,15 @@ public sealed class GitSnapshotBuilder
         }
 
         Array.Sort(untrackedPaths, StringComparer.Ordinal);
+
+        // P1.2-D-002: Git lists a nested repository or worktree as one entry that ends in '/',
+        // not as its files. Its content cannot be observed, so it is refused before any entry
+        // is read from disk or hashed; it is never left out. Naming the first such entry in
+        // the order above keeps the result independent of the order of Git's output.
+        if (untrackedPaths.FirstOrDefault(path => path.EndsWith('/')) is { } nestedPath)
+        {
+            return Failure(NestedRepositoryDiagnostic(nestedPath));
+        }
 
         var untrackedParts = new List<string>(untrackedPaths.Length * 8);
 
@@ -896,6 +938,14 @@ public sealed class GitSnapshotBuilder
     private static string UnsupportedPathDiagnostic(string path) =>
         $"Path '{path}' is not valid UTF-8, contains invalid UTF-16, or contains U+FFFD; "
         + "such paths are not supported for exact observation.";
+
+    private static string NestedRepositoryDiagnostic(string path) =>
+        $"Git treats '{path.TrimEnd('/')}' as a nested repository or worktree inside the observed "
+        + "working tree; its content cannot be observed, so no Snapshot was produced.";
+
+    private static string ReplacedTrackedPathDiagnostic(string path) =>
+        $"Tracked path '{path}' is a directory that contains '.git' in the observed working tree; "
+        + "its content cannot be observed reliably, so no Snapshot was produced.";
 
     private static GitSnapshotBuildResult Failure(string diagnostic)
     {

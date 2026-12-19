@@ -375,13 +375,28 @@ internal static class GitProxy
                     && string.Equals(entry[(tab + 1)..], path, StringComparison.Ordinal);
             });
 
-    private static bool IsUntrackedEnumeration(string[] arguments) =>
-        arguments.Length == 6
-        && arguments[0] == "-C"
-        && arguments[2] == "ls-files"
-        && arguments[3] == "--others"
-        && arguments[4] == "--exclude-per-directory=.gitignore"
-        && arguments[5] == "-z";
+    // -C <directory>, any number of -c <key=value> pairs, then exactly this command.
+    private static bool IsUntrackedEnumeration(string[] arguments)
+    {
+        if (arguments.Length < 2 || arguments[0] != "-C")
+        {
+            return false;
+        }
+
+        var command = 2;
+
+        while (command + 1 < arguments.Length && arguments[command] == "-c")
+        {
+            command += 2;
+        }
+
+        return arguments
+            .Skip(command)
+            .SequenceEqual(
+                ["ls-files", "--others", "--exclude-per-directory=.gitignore", "-z"],
+                StringComparer.Ordinal
+            );
+    }
 
     private static bool IsIndexEnumeration(string[] arguments) =>
         arguments.Length == 6

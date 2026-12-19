@@ -79,22 +79,7 @@ public sealed class GitSnapshotInvalidSymlinkHashTests
                 + "fi\n"
                 + "exec git \"$@\"\n";
 
-            await File.WriteAllTextAsync(wrapperPath, wrapperScript);
-            if (!OperatingSystem.IsLinux())
-            {
-                throw new PlatformNotSupportedException(
-                    "This test requires Linux filesystem semantics."
-                );
-            }
-            var mode = File.GetUnixFileMode(wrapperPath);
-
-            File.SetUnixFileMode(
-                wrapperPath,
-                mode
-                    | UnixFileMode.UserExecute
-                    | UnixFileMode.GroupExecute
-                    | UnixFileMode.OtherExecute
-            );
+            TestExecutable.WriteScript(wrapperPath, wrapperScript);
 
             var runner = new GitProcessRunner(wrapperPath);
             var builder = new GitSnapshotBuilder(runner);
@@ -103,7 +88,7 @@ public sealed class GitSnapshotInvalidSymlinkHashTests
 
             Assert.True(
                 File.Exists(wrapperPath + ".hit"),
-                "Fake Git did not intercept symlink hashing."
+                "Fake Git did not intercept symlink hashing. " + result.Diagnostic
             );
 
             Assert.False(

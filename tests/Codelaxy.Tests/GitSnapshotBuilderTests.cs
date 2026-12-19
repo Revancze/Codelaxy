@@ -3253,14 +3253,9 @@ public class GitSnapshotBuilderTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public async Task BuildAsync_DoesNotReturnMixedWorkingTreeObservationOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var setupRunner = new GitProcessRunner();
         var repositoryPath = CreateTemporaryDirectory();
         var wrapperDirectory = CreateTemporaryDirectory();
@@ -3306,12 +3301,13 @@ public class GitSnapshotBuilderTests
                 + "\n"
                 + "marker=\"${0}.mutated\"\n"
                 + "\n"
-                + "if [ \"$#\" -ge 6 ] \\\n"
+                + "if [ \"$#\" -ge 8 ] \\\n"
                 + "    && [ \"$1\" = \"-C\" ] \\\n"
-                + "    && [ \"$3\" = \"ls-files\" ] \\\n"
-                + "    && [ \"$4\" = \"--others\" ] \\\n"
-                + "    && [ \"$5\" = \"--exclude-per-directory=.gitignore\" ] \\\n"
-                + "    && [ \"$6\" = \"-z\" ] \\\n"
+                + "    && [ \"$3\" = \"-c\" ] \\\n"
+                + "    && [ \"$5\" = \"ls-files\" ] \\\n"
+                + "    && [ \"$6\" = \"--others\" ] \\\n"
+                + "    && [ \"$7\" = \"--exclude-per-directory=.gitignore\" ] \\\n"
+                + "    && [ \"$8\" = \"-z\" ] \\\n"
                 + "    && [ ! -e \"$marker\" ]; then\n"
                 + "\n"
                 + "    printf 'tracked-after\\n' > \"$2/tracked.txt\" || exit 97\n"
@@ -3321,17 +3317,7 @@ public class GitSnapshotBuilderTests
                 + "\n"
                 + "exec git \"$@\"\n";
 
-            await File.WriteAllTextAsync(wrapperPath, wrapperScript);
-
-            var wrapperMode = File.GetUnixFileMode(wrapperPath);
-
-            File.SetUnixFileMode(
-                wrapperPath,
-                wrapperMode
-                    | UnixFileMode.UserExecute
-                    | UnixFileMode.GroupExecute
-                    | UnixFileMode.OtherExecute
-            );
+            TestExecutable.WriteScript(wrapperPath, wrapperScript);
 
             var raceRunner = new GitProcessRunner(wrapperPath);
             var builder = new GitSnapshotBuilder(raceRunner);
@@ -3340,7 +3326,7 @@ public class GitSnapshotBuilderTests
 
             Assert.True(
                 File.Exists(markerPath),
-                "The test Git wrapper did not mutate the working tree."
+                "The test Git wrapper did not mutate the working tree. " + result.Diagnostic
             );
 
             Assert.Equal("tracked-after\n", await File.ReadAllTextAsync(trackedPath));
@@ -3476,17 +3462,7 @@ public class GitSnapshotBuilderTests
                 + "\n"
                 + "exec git \"$@\"\n";
 
-            await File.WriteAllTextAsync(wrapperPath, wrapperScript);
-
-            var wrapperMode = File.GetUnixFileMode(wrapperPath);
-
-            File.SetUnixFileMode(
-                wrapperPath,
-                wrapperMode
-                    | UnixFileMode.UserExecute
-                    | UnixFileMode.GroupExecute
-                    | UnixFileMode.OtherExecute
-            );
+            TestExecutable.WriteScript(wrapperPath, wrapperScript);
 
             var raceRunner = new GitProcessRunner(wrapperPath);
             var builder = new GitSnapshotBuilder(raceRunner);
@@ -3495,7 +3471,7 @@ public class GitSnapshotBuilderTests
 
             Assert.True(
                 File.Exists(markerPath),
-                "The test Git wrapper did not trigger the repository mutation."
+                "The test Git wrapper did not trigger the repository mutation. " + result.Diagnostic
             );
 
             var branchResult = await setupRunner.RunReadOnlyAsync(
@@ -3564,17 +3540,7 @@ public class GitSnapshotBuilderTests
             const string hookScript =
                 "#!/bin/sh\n" + ": > .git/fsmonitor-ran\n" + "printf 'codelaxy-token\\0'\n";
 
-            await File.WriteAllTextAsync(hookPath, hookScript);
-
-            var hookMode = File.GetUnixFileMode(hookPath);
-
-            File.SetUnixFileMode(
-                hookPath,
-                hookMode
-                    | UnixFileMode.UserExecute
-                    | UnixFileMode.GroupExecute
-                    | UnixFileMode.OtherExecute
-            );
+            TestExecutable.WriteScript(hookPath, hookScript);
 
             await RunGitAsync(runner, repositoryPath, "config", "core.fsmonitorHookVersion", "2");
 
@@ -3602,7 +3568,8 @@ public class GitSnapshotBuilderTests
 
             Assert.True(
                 File.Exists(markerPath),
-                "The repository-configured fsmonitor hook was not exercised by the test setup."
+                "The repository-configured fsmonitor hook was not exercised by the test setup: "
+                    + proofResult.StandardError
             );
 
             File.Delete(markerPath);
