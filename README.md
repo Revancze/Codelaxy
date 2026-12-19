@@ -328,6 +328,9 @@ The two authoritative design documents are:
   path to 1.0. The scope and exit criteria of each phase are in its record
   under [docs/adr/](docs/adr/).
 
+How Codelaxy treats ignore rules, submodules and nested repositories, and where it
+differs from `git status`, is described in [Git behavior](docs/git-behavior.md).
+
 When this README and the architecture documentation disagree, the architecture
 contract wins.
 
