@@ -1,17 +1,13 @@
+using System.Runtime.Versioning;
 using Codelaxy.Git;
 
 namespace Codelaxy.Tests;
 
 public class WorkingTreeEntryObserverTests
 {
-    [Fact]
+    [LinuxOnlyFact]
     public void Observe_DoesNotTraverseSymbolicLinkAncestorOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var repositoryPath = CreateTemporaryDirectory();
         var externalPath = CreateTemporaryDirectory();
 
@@ -45,14 +41,9 @@ public class WorkingTreeEntryObserverTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
     public void Observe_PreservesBackslashInGitPathOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var repositoryPath = CreateTemporaryDirectory();
 
         try
@@ -79,14 +70,10 @@ public class WorkingTreeEntryObserverTests
         }
     }
 
-    [Fact]
+    [LinuxOnlyFact]
+    [SupportedOSPlatform("linux")]
     public void Observe_ReturnsDiagnosticWhenDirectoryCannotBeEnumeratedOnLinux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
-
         var repositoryPath = CreateTemporaryDirectory();
 
         var blockedPath = Path.Combine(repositoryPath, "blocked");

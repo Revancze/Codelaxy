@@ -4,16 +4,11 @@ namespace Codelaxy.Tests;
 
 public class GitExecutableLocationVerifierTests
 {
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void Verify_DeniesRepositoryGitThroughUncAlias(bool extended)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -27,16 +22,11 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Verdict.Deny, verdict);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void Verify_AllowsExternalGitThroughLocalUncShare(bool extended)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -52,16 +42,11 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Verdict.Allow, verdict);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void Verify_RejectsIncompleteLinkedMetadata(bool lockCommondir)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var main = sandbox.CreateRepository("main");
@@ -93,16 +78,11 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Verdict.Indeterminate, verdict);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(@"\\?\")]
     [InlineData(@"\\.\")]
     public void Verify_DeniesRepositoryGitThroughDeviceAlias(string prefix)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -117,16 +97,11 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Verdict.Deny, verdict);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(@"\\?\")]
     [InlineData(@"\\.\")]
     public void Verify_DeniesGitWithAliasedWorkingDirectory(string prefix)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -141,14 +116,9 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Verdict.Deny, verdict);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void Verify_RejectsMissingExecutable()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -165,14 +135,9 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Verdict.Indeterminate, verdict);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void Verify_RejectsDirectoryAsExecutable()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -189,14 +154,9 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Verdict.Indeterminate, verdict);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void Verify_AllowsCompleteRootlessLocalDiscovery()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var outside = Directory.CreateDirectory(Path.Combine(sandbox.Root, "outside")).FullName;
@@ -214,16 +174,11 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Verdict.Allow, verdict);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void Verify_DeniesGitWithUncAliasedWorkingDirectory(bool extended)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -238,14 +193,9 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Verdict.Deny, verdict);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_DeniesKnownRootEvenWhenDiscoveryIsIncomplete()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var linked = sandbox.CreateLinkedWorktree("feature", "gitdir: bad\0path\n");
@@ -261,14 +211,9 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Reason.InsideProtectedRoot, decision.Reason);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_ExplainsCompleteRootlessAllow()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var outside = Directory.CreateDirectory(Path.Combine(sandbox.Root, "outside")).FullName;
@@ -282,16 +227,11 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Reason.OutsideProtectedRoots, decision.Reason);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(@"\\remote.example\share\git.exe")]
     [InlineData(@"\\?\UNC\remote.example\share\git.exe")]
     public void VerifyDetailed_RejectsUnsupportedRemoteUncNamespace(string executable)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -306,14 +246,9 @@ public class GitExecutableLocationVerifierTests
         Assert.Equal(GitExecutableLocationVerifier.Reason.UnsupportedNamespace, decision.Reason);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void VerifyDetailed_RejectsMissingRootlessWorkingDirectory()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var externalGit = sandbox.WriteGit(Path.Combine(sandbox.Root, "external", "bin"));

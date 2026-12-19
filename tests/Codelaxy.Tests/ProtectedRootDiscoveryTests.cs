@@ -39,16 +39,11 @@ public class ProtectedRootDiscoveryTests
         Assert.Contains(Path.GetFullPath(main), result.Roots, PathComparer);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void Discover_ReportsLockedLinkedMetadataAsIndeterminateOnWindows(bool lockCommondir)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var main = sandbox.CreateRepository("main");
@@ -102,16 +97,11 @@ public class ProtectedRootDiscoveryTests
         Assert.Equal(ProtectedRootDiscovery.DiscoveryStatus.Indeterminate, result.Status);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(@"\\?\")]
     [InlineData(@"\\.\")]
     public void Discover_RecognizesWindowsDeviceAliases(string prefix)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");
@@ -127,16 +117,11 @@ public class ProtectedRootDiscoveryTests
         AssertContainsRootIdentity(result.Roots, repository);
     }
 
-    [Theory]
+    [WindowsOnlyTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void Discover_RecognizesLocalUncAliases(bool extended)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
 
         var repository = sandbox.CreateRepository("repo");

@@ -44,14 +44,9 @@ public class GitMetadataObservationTests
         Assert.Equal(GitMetadataObservation.ReadStatus.Missing, result.Status);
     }
 
-    [Fact]
+    [WindowsOnlyFact]
     public void Read_ReportsLockedMetadataAsIndeterminateOnWindows()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var fixture = new MetadataFixture();
 
         var path = fixture.Write("gitdir: C:/repo/.git\n");
