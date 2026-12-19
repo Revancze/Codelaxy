@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Reflection;
 using System.Reflection.Metadata;
@@ -8,16 +9,19 @@ using System.Text.RegularExpressions;
 namespace Codelaxy.Tests.Invariants;
 
 // P1.2 gate "No consumer parses Git output outside Codelaxy.Git" and scope "One truth: no consumer
-// derives repository state independently". Every project in src/ is classified; the compiled consumer
-// assemblies are read as metadata only (type and member references, string literals, P/Invoke
-// definitions); nothing is loaded or executed. Each consumer assembly is read from the build output of
-// its own project (src/<project>/bin/<host>/<configuration>/<tfm>); Codelaxy.Tests.csproj references
-// Codelaxy.Cli with ReferenceOutputAssembly="false", which only orders the build (Cli is built before
-// this test project, so a stale Cli assembly is never read) and changes no lock file.
+// derives repository state independently". Every project in src/ (any *.*proj) is classified; the
+// compiled consumer assemblies are read as metadata only (type and member references, string literals,
+// P/Invoke definitions); nothing is loaded or executed. Each consumer assembly is read from the build
+// output of its own project (src/<project>/bin/<host>/<configuration>/<tfm>); Codelaxy.Tests.csproj
+// references Codelaxy.Cli with ReferenceOutputAssembly="false", so Cli is built before this test project
+// (a stale Cli assembly is never read) and no lock file changes. Codelaxy.Cli.dll is not copied to the
+// test output; the Cli apphost, deps.json and runtimeconfig.json are, as for the test proxies.
 //
 // A consumer may use from Codelaxy.Git only the snapshot entry point listed in AllowedGitMembers
-// (a closed list: any other type or member, including a public type added later, is a violation). It may
-// not start processes, reach code by reflection through the listed APIs, call native code, or name a
+// (a closed list by full signature: any other type or member, including a public type or an overload
+// added later, is a violation). It may not start processes, reach code by reflection through the listed
+// APIs (of Activator only the parameterless CreateInstance<T>() that `new T()` compiles to is allowed),
+// call native code through P/Invoke, NativeLibrary or Marshal.GetDelegateForFunctionPointer, or name a
 // .git directory in a string literal. The assemblies a consumer may reference are a closed list as well
 // (Codelaxy.Contracts, Codelaxy.Core, Codelaxy.Git and System.*), so a library that reads repositories on
 // its own (for example a third-party Git library) is a violation.
@@ -28,8 +32,11 @@ namespace Codelaxy.Tests.Invariants;
 // - It sees references, not meaning: a consumer can still derive from a Snapshot something the Snapshot
 //   does not say, read files of a repository through a path built at run time without a ".git" literal,
 //   or parse Git output that it obtained another way (for example from a file).
+// - Only string literals of the user string heap are read; UTF-8 literals ("..."u8) are not.
 // - Reflection is blocked only through the listed APIs; dynamic, expression trees or other indirect
 //   ways are not enumerated.
+// - Native code is blocked only through the listed ways; function pointers (delegate* unmanaged, calli)
+//   are not detected.
 // - Only the assemblies of the classified projects are read.
 // - The lists of allowed members and referenced assemblies grow only by a deliberate change of this test;
 //   an assembly whose name starts with "System." is trusted as it is.
@@ -46,19 +53,24 @@ public sealed class ConsumerBoundaryInvariantTests
         [GitAssembly] = false,
     };
 
-    // Closed allow-list per member; ".ctor/N" = constructor with N parameters.
+    // Closed allow-list per member, by full signature: name, ``N for N generic parameters, and the
+    // parameter types (see SignatureKey).
     private static readonly Dictionary<string, string[]> AllowedGitMembers = new(
         StringComparer.Ordinal
     )
     {
-        ["Codelaxy.Git.GitSnapshotBuilder"] = [".ctor/1", "BuildAsync"],
+        ["Codelaxy.Git.GitSnapshotBuilder"] =
+        [
+            ".ctor(Codelaxy.Git.GitProcessRunner)",
+            "BuildAsync(System.String,System.Threading.CancellationToken)",
+        ],
         ["Codelaxy.Git.GitSnapshotBuildResult"] =
         [
-            "get_Snapshot",
-            "get_Diagnostic",
-            "get_Succeeded",
+            "get_Snapshot()",
+            "get_Diagnostic()",
+            "get_Succeeded()",
         ],
-        ["Codelaxy.Git.GitProcessRunner"] = [".ctor/0"],
+        ["Codelaxy.Git.GitProcessRunner"] = [".ctor()"],
     };
 
     // Closed list of assemblies a consumer may reference, besides those whose name starts with "System.".
@@ -75,8 +87,8 @@ public sealed class ConsumerBoundaryInvariantTests
     [
         "System.Diagnostics.Process",
         "System.Diagnostics.ProcessStartInfo",
-        "System.Activator",
         "System.Reflection.Emit.ILGenerator",
+        "System.Runtime.InteropServices.NativeLibrary",
     ];
 
     private static readonly (string Type, string Member)[] ForbiddenMembers =
@@ -88,7 +100,17 @@ public sealed class ConsumerBoundaryInvariantTests
         ("System.Reflection.Assembly", "LoadFile"),
         ("System.Reflection.Assembly", "GetType"),
         ("System.Reflection.MethodBase", "Invoke"),
+        ("System.Runtime.InteropServices.Marshal", "GetDelegateForFunctionPointer"),
     ];
+
+    // Every member of these types is forbidden except the listed signatures. `new T()` with the new()
+    // constraint compiles to Activator.CreateInstance<T>(), which creates only a type the code names.
+    private static readonly Dictionary<string, string[]> ForbiddenTypesExcept = new(
+        StringComparer.Ordinal
+    )
+    {
+        ["System.Activator"] = ["CreateInstance``1()"],
+    };
 
     private static readonly Regex GitDirectoryLiteral = new(
         @"(?:^|[\\/])\.git(?:$|[\\/])",
@@ -102,7 +124,7 @@ public sealed class ConsumerBoundaryInvariantTests
         var projects = Directory
             .EnumerateFiles(
                 Path.Combine(FindRepositoryRoot(), "src"),
-                "*.csproj",
+                "*.*proj",
                 SearchOption.AllDirectories
             )
             .Select(Path.GetFileNameWithoutExtension)
@@ -208,12 +230,7 @@ public sealed class ConsumerBoundaryInvariantTests
 
             var (assembly, fullName) = Describe(metadata, (TypeReferenceHandle)member.Parent);
             var name = metadata.GetString(member.Name);
-            var key =
-                name == ".ctor"
-                    ? ".ctor/"
-                        + ParameterCount(metadata, member.Signature)
-                            .ToString(CultureInfo.InvariantCulture)
-                    : name;
+            var key = SignatureKey(metadata, name, member.Signature);
 
             if (
                 assembly == GitAssembly
@@ -227,6 +244,14 @@ public sealed class ConsumerBoundaryInvariantTests
             if (ForbiddenMembers.Contains((fullName, name)))
             {
                 yield return $"{consumer}: forbidden member {fullName}::{name}";
+            }
+
+            if (
+                ForbiddenTypesExcept.TryGetValue(fullName, out var except)
+                && !except.Contains(key, StringComparer.Ordinal)
+            )
+            {
+                yield return $"{consumer}: forbidden member {fullName}::{key}";
             }
         }
     }
@@ -291,17 +316,88 @@ public sealed class ConsumerBoundaryInvariantTests
         return (assemblyName, ns.Length == 0 ? name : ns + "." + name);
     }
 
-    private static int ParameterCount(MetadataReader metadata, BlobHandle signature)
+    // Name``N(T1,T2,...) for a method with N generic parameters (``N left out for 0); a field is its name.
+    // Parameter types are full names (nested types with +, generic arguments in <>), so an overload or a
+    // constructor added later under an allowed name has another key.
+    private static string SignatureKey(MetadataReader metadata, string name, BlobHandle signature)
     {
-        var blob = metadata.GetBlobReader(signature);
-        var header = blob.ReadSignatureHeader();
-
-        if (header.IsGeneric)
+        if (metadata.GetBlobReader(signature).ReadSignatureHeader().Kind != SignatureKind.Method)
         {
-            blob.ReadCompressedInteger();
+            return name;
         }
 
-        return blob.ReadCompressedInteger();
+        var method = metadata.GetBlobReader(signature);
+        var decoded = new SignatureDecoder<string, object?>(
+            SignatureTypeNames.Instance,
+            metadata,
+            genericContext: null
+        ).DecodeMethodSignature(ref method);
+        var generic =
+            decoded.GenericParameterCount == 0
+                ? ""
+                : "``" + decoded.GenericParameterCount.ToString(CultureInfo.InvariantCulture);
+
+        return name + generic + "(" + string.Join(",", decoded.ParameterTypes) + ")";
+    }
+
+    private sealed class SignatureTypeNames : ISignatureTypeProvider<string, object?>
+    {
+        public static readonly SignatureTypeNames Instance = new();
+
+        public string GetPrimitiveType(PrimitiveTypeCode typeCode) => "System." + typeCode;
+
+        public string GetTypeFromDefinition(
+            MetadataReader reader,
+            TypeDefinitionHandle handle,
+            byte rawTypeKind
+        )
+        {
+            var type = reader.GetTypeDefinition(handle);
+            var name = reader.GetString(type.Name);
+            var ns = reader.GetString(type.Namespace);
+
+            return ns.Length == 0 ? name : ns + "." + name;
+        }
+
+        public string GetTypeFromReference(
+            MetadataReader reader,
+            TypeReferenceHandle handle,
+            byte rawTypeKind
+        ) => Describe(reader, handle).FullName;
+
+        public string GetTypeFromSpecification(
+            MetadataReader reader,
+            object? genericContext,
+            TypeSpecificationHandle handle,
+            byte rawTypeKind
+        ) => reader.GetTypeSpecification(handle).DecodeSignature(this, genericContext);
+
+        public string GetSZArrayType(string elementType) => elementType + "[]";
+
+        public string GetArrayType(string elementType, ArrayShape shape) =>
+            elementType + "[" + new string(',', shape.Rank - 1) + "]";
+
+        public string GetByReferenceType(string elementType) => elementType + "&";
+
+        public string GetPointerType(string elementType) => elementType + "*";
+
+        public string GetPinnedType(string elementType) => elementType;
+
+        public string GetModifiedType(string modifier, string unmodifiedType, bool isRequired) =>
+            unmodifiedType;
+
+        public string GetGenericInstantiation(
+            string genericType,
+            ImmutableArray<string> typeArguments
+        ) => genericType + "<" + string.Join(",", typeArguments) + ">";
+
+        public string GetGenericTypeParameter(object? genericContext, int index) =>
+            "!" + index.ToString(CultureInfo.InvariantCulture);
+
+        public string GetGenericMethodParameter(object? genericContext, int index) =>
+            "!!" + index.ToString(CultureInfo.InvariantCulture);
+
+        public string GetFunctionPointerType(MethodSignature<string> signature) => "fnptr";
     }
 
     // Same layout rule as the test proxies: <project>/bin/<host>/<configuration>/<tfm>.
